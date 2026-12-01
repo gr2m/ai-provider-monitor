@@ -1,0 +1,650 @@
+{
+  "description": "Update a project-owned health alert rule using its current version. Omitted fields are preserved.",
+  "operationId": "Updateaprojecthealthalertrule",
+  "parameters": [
+    {
+      "in": "path",
+      "name": "alert_rule_id",
+      "required": true,
+      "schema": {
+        "pattern": "^alertrule_[0-9a-f]{32}$",
+        "type": "string"
+      }
+    },
+    {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+        "maxLength": 128,
+        "minLength": 1,
+        "type": "string"
+      }
+    }
+  ],
+  "requestBody": {
+    "content": {
+      "application/json": {
+        "schema": {
+          "$ref": "#/components/schemas/UpdateHealthAlertRuleBody"
+        }
+      }
+    }
+  },
+  "responses": {
+    "200": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/HealthAlertRuleResource"
+          }
+        }
+      },
+      "description": "Success"
+    }
+  },
+  "security": [
+    {
+      "AdminApiKeyAuth": []
+    }
+  ],
+  "summary": "Update a project health alert rule",
+  "components": {
+    "schemas": {
+      "UpdateHealthAlertRuleBody": {
+        "properties": {
+          "condition": {
+            "description": "Update settings for the current condition type. To change the type, create a new alert rule.",
+            "discriminator": {
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ErrorRateConditionParams"
+              },
+              {
+                "$ref": "#/components/schemas/PromptCacheHitRateConditionParams"
+              },
+              {
+                "$ref": "#/components/schemas/RateLimitUtilizationConditionParams"
+              },
+              {
+                "$ref": "#/components/schemas/ServiceTierFallbackConditionParams"
+              }
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "expected_version": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/AlertRuleFiltersParams"
+          },
+          "name": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "notifications": {
+            "$ref": "#/components/schemas/UpdateAlertRuleNotificationsParams",
+            "description": "Partially update notification settings. Omitted channels and fields retain their current values. An empty object resets both channels to disabled."
+          }
+        },
+        "required": [
+          "expected_version"
+        ],
+        "type": "object"
+      },
+      "HealthAlertRuleResource": {
+        "properties": {
+          "condition": {
+            "discriminator": {
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ErrorRateCondition"
+              },
+              {
+                "$ref": "#/components/schemas/PromptCacheHitRateCondition"
+              },
+              {
+                "$ref": "#/components/schemas/RateLimitUtilizationCondition"
+              },
+              {
+                "$ref": "#/components/schemas/ServiceTierFallbackCondition"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/AlertRuleFilters"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "notifications": {
+            "$ref": "#/components/schemas/AlertRuleNotifications"
+          },
+          "object": {
+            "default": "health.alert_rule",
+            "enum": [
+              "health.alert_rule"
+            ],
+            "type": "string"
+          },
+          "organization_id": {
+            "type": "string"
+          },
+          "updated_at": {
+            "type": "integer"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "organization_id",
+          "name",
+          "enabled",
+          "condition",
+          "filters",
+          "notifications",
+          "version",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "ErrorRateConditionParams": {
+        "properties": {
+          "status_class": {
+            "$ref": "#/components/schemas/ErrorStatusClass"
+          },
+          "status_codes": {
+            "anyOf": [
+              {
+                "items": {
+                  "maximum": 599,
+                  "minimum": 400,
+                  "type": "integer"
+                },
+                "maxItems": 100,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "threshold": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "type": {
+            "default": "error_rate",
+            "enum": [
+              "error_rate"
+            ],
+            "type": "string"
+          },
+          "window_seconds": {
+            "description": "Evaluation window in seconds. Must be 300, 900, or 1800 (5, 15, or 30 minutes).",
+            "maximum": 1800,
+            "minimum": 300,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "type",
+          "threshold",
+          "window_seconds"
+        ],
+        "type": "object"
+      },
+      "PromptCacheHitRateConditionParams": {
+        "properties": {
+          "threshold": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "type": {
+            "default": "prompt_cache_hit_rate",
+            "enum": [
+              "prompt_cache_hit_rate"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "threshold"
+        ],
+        "type": "object"
+      },
+      "RateLimitUtilizationConditionParams": {
+        "properties": {
+          "consecutive_minutes": {
+            "anyOf": [
+              {
+                "maximum": 60,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "metric": {
+            "$ref": "#/components/schemas/RateLimitMetric1"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": {
+            "default": "rate_limit_utilization",
+            "enum": [
+              "rate_limit_utilization"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "metric"
+        ],
+        "type": "object"
+      },
+      "ServiceTierFallbackConditionParams": {
+        "properties": {
+          "source_tier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceTier"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "threshold": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "type": {
+            "default": "service_tier_fallback_rate",
+            "enum": [
+              "service_tier_fallback_rate"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "threshold"
+        ],
+        "type": "object"
+      },
+      "AlertRuleFiltersParams": {
+        "properties": {
+          "models": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 64,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observability_tags": {
+            "items": {
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "project_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 200,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "service_tiers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ServiceTier-2"
+                },
+                "maxItems": 16,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "UpdateAlertRuleNotificationsParams": {
+        "description": "Partially update notification settings. Omitted channels and fields retain their current values. An empty object resets both channels to disabled.",
+        "properties": {
+          "email": {
+            "$ref": "#/components/schemas/UpdateEmailParams"
+          },
+          "webhook": {
+            "$ref": "#/components/schemas/UpdateWebhookParams"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "ErrorRateCondition": {
+        "properties": {
+          "status_class": {
+            "$ref": "#/components/schemas/ErrorStatusClass"
+          },
+          "status_codes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "type": {
+            "default": "error_rate",
+            "enum": [
+              "error_rate"
+            ],
+            "type": "string"
+          },
+          "window_seconds": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "type",
+          "threshold",
+          "window_seconds",
+          "status_class",
+          "status_codes"
+        ],
+        "type": "object"
+      },
+      "PromptCacheHitRateCondition": {
+        "properties": {
+          "threshold": {
+            "type": "number"
+          },
+          "type": {
+            "default": "prompt_cache_hit_rate",
+            "enum": [
+              "prompt_cache_hit_rate"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "threshold"
+        ],
+        "type": "object"
+      },
+      "RateLimitUtilizationCondition": {
+        "properties": {
+          "consecutive_minutes": {
+            "type": "integer"
+          },
+          "metric": {
+            "$ref": "#/components/schemas/RateLimitMetric1"
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "type": {
+            "default": "rate_limit_utilization",
+            "enum": [
+              "rate_limit_utilization"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "threshold",
+          "metric",
+          "consecutive_minutes"
+        ],
+        "type": "object"
+      },
+      "ServiceTierFallbackCondition": {
+        "properties": {
+          "source_tier": {
+            "$ref": "#/components/schemas/SourceTier"
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "type": {
+            "default": "service_tier_fallback_rate",
+            "enum": [
+              "service_tier_fallback_rate"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "threshold",
+          "source_tier"
+        ],
+        "type": "object"
+      },
+      "AlertRuleFilters": {
+        "properties": {
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "observability_tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "project_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "service_tiers": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceTier-2"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "project_ids",
+          "models",
+          "service_tiers",
+          "observability_tags"
+        ],
+        "type": "object"
+      },
+      "AlertRuleNotifications": {
+        "properties": {
+          "email": {
+            "$ref": "#/components/schemas/Email"
+          },
+          "webhook": {
+            "$ref": "#/components/schemas/Webhook"
+          }
+        },
+        "required": [
+          "webhook",
+          "email"
+        ],
+        "type": "object"
+      },
+      "ErrorStatusClass": {
+        "enum": [
+          "all",
+          "4xx",
+          "5xx"
+        ],
+        "type": "string"
+      },
+      "RateLimitMetric1": {
+        "enum": [
+          "rpm",
+          "tpm"
+        ],
+        "type": "string"
+      },
+      "SourceTier": {
+        "enum": [
+          "fast"
+        ],
+        "type": "string"
+      },
+      "ServiceTier-2": {
+        "enum": [
+          "default",
+          "priority",
+          "flex",
+          "scale"
+        ],
+        "type": "string"
+      },
+      "UpdateEmailParams": {
+        "properties": {
+          "addresses": {
+            "items": {
+              "maxLength": 320,
+              "minLength": 3,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "org_owners": {
+            "type": "boolean"
+          },
+          "project_owners": {
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "UpdateWebhookParams": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "Email": {
+        "properties": {
+          "addresses": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "org_owners": {
+            "type": "boolean"
+          },
+          "project_owners": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "org_owners",
+          "project_owners",
+          "addresses"
+        ],
+        "type": "object"
+      },
+      "Webhook": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
+      }
+    }
+  }
+}
