@@ -1,0 +1,338 @@
+{
+  "description": "Retrieve an immutable trigger or recovery snapshot, retained for 30 days.",
+  "operationId": "Retrieveahealthalert",
+  "parameters": [
+    {
+      "description": "The notification ID from the webhook's data.id.",
+      "in": "path",
+      "name": "alert_id",
+      "required": true,
+      "schema": {
+        "description": "The notification ID from the webhook's data.id.",
+        "type": "string"
+      }
+    }
+  ],
+  "responses": {
+    "200": {
+      "content": {
+        "application/json": {
+          "schema": {
+            "$ref": "#/components/schemas/HealthAlertResource"
+          }
+        }
+      },
+      "description": "Success"
+    }
+  },
+  "security": [
+    {
+      "AdminApiKeyAuth": []
+    }
+  ],
+  "summary": "Retrieve a health alert",
+  "components": {
+    "schemas": {
+      "HealthAlertResource": {
+        "properties": {
+          "alert_rule_id": {
+            "type": "string"
+          },
+          "created_at": {
+            "description": "Initial notification persistence, in Unix seconds.",
+            "type": "integer"
+          },
+          "dimensions": {
+            "$ref": "#/components/schemas/AlertDimensions"
+          },
+          "group_by": {
+            "description": "Present only on legacy notifications.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "measurement": {
+            "discriminator": {
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ErrorRateMeasurement"
+              },
+              {
+                "$ref": "#/components/schemas/PromptCacheHitRateMeasurement"
+              },
+              {
+                "$ref": "#/components/schemas/RateLimitUtilizationMeasurement"
+              },
+              {
+                "$ref": "#/components/schemas/ServiceTierFallbackRateMeasurement"
+              }
+            ]
+          },
+          "object": {
+            "$ref": "#/components/schemas/HealthAlertObject"
+          },
+          "occurred_at": {
+            "description": "Evaluated transition time, in Unix seconds.",
+            "type": "integer"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TransitionType"
+          },
+          "window": {
+            "$ref": "#/components/schemas/AlertWindow"
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "created_at",
+          "type",
+          "alert_rule_id",
+          "occurred_at",
+          "dimensions",
+          "window",
+          "measurement"
+        ],
+        "type": "object"
+      },
+      "AlertDimensions": {
+        "properties": {
+          "http_status": {
+            "description": "Independently evaluated 4xx or 5xx code. Omitted for legacy aggregate snapshots and other alert types.",
+            "type": "integer"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observability_tag": {
+            "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "service_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "project_id",
+          "model",
+          "service_tier"
+        ],
+        "type": "object"
+      },
+      "ErrorRateMeasurement": {
+        "properties": {
+          "error_count": {
+            "description": "Requests with dimensions.http_status for per-status rules; all 5xx errors for legacy aggregate snapshots.",
+            "type": "integer"
+          },
+          "request_count": {
+            "description": "All matching requests, including successes and other HTTP statuses.",
+            "type": "integer"
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "type": {
+            "default": "error_rate",
+            "enum": [
+              "error_rate"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "type",
+          "value",
+          "threshold",
+          "request_count",
+          "error_count"
+        ],
+        "type": "object"
+      },
+      "PromptCacheHitRateMeasurement": {
+        "properties": {
+          "cached_input_token_count": {
+            "type": "integer"
+          },
+          "input_token_count": {
+            "type": "integer"
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "type": {
+            "default": "prompt_cache_hit_rate",
+            "enum": [
+              "prompt_cache_hit_rate"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "type",
+          "value",
+          "threshold",
+          "input_token_count",
+          "cached_input_token_count"
+        ],
+        "type": "object"
+      },
+      "RateLimitUtilizationMeasurement": {
+        "properties": {
+          "consecutive_minutes": {
+            "description": "Configured consecutive breaching minutes required to trigger.",
+            "type": "integer"
+          },
+          "metric": {
+            "$ref": "#/components/schemas/RateLimitMetric"
+          },
+          "rate_limit_scope": {
+            "description": "Enforced quota scope, which can be shared by multiple models.",
+            "type": "string"
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "type": {
+            "default": "rate_limit_utilization",
+            "enum": [
+              "rate_limit_utilization"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "description": "Peak utilization of the enforced bucket in the evaluated minute.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "type",
+          "value",
+          "threshold",
+          "metric",
+          "rate_limit_scope",
+          "consecutive_minutes"
+        ],
+        "type": "object"
+      },
+      "ServiceTierFallbackRateMeasurement": {
+        "properties": {
+          "eligible_attempt_count": {
+            "description": "Eligible routing attempts in the evaluated window.",
+            "type": "integer"
+          },
+          "fallback_count": {
+            "description": "Eligible attempts downgraded to standard due to capacity.",
+            "type": "integer"
+          },
+          "source_tier": {
+            "$ref": "#/components/schemas/FallbackSourceTier",
+            "description": "Effective requested service tier."
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "type": {
+            "default": "service_tier_fallback_rate",
+            "enum": [
+              "service_tier_fallback_rate"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "description": "Fallback count divided by eligible attempt count.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "type",
+          "value",
+          "threshold",
+          "source_tier",
+          "eligible_attempt_count",
+          "fallback_count"
+        ],
+        "type": "object"
+      },
+      "HealthAlertObject": {
+        "enum": [
+          "health.alert",
+          "service_health.alert"
+        ],
+        "type": "string"
+      },
+      "TransitionType": {
+        "enum": [
+          "triggered",
+          "resolved"
+        ],
+        "type": "string"
+      },
+      "AlertWindow": {
+        "properties": {
+          "ended_at": {
+            "description": "Exclusive window end, in Unix seconds.",
+            "type": "integer"
+          },
+          "started_at": {
+            "description": "Inclusive window start, in Unix seconds.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "started_at",
+          "ended_at"
+        ],
+        "type": "object"
+      },
+      "RateLimitMetric": {
+        "enum": [
+          "rpm",
+          "tpm"
+        ],
+        "type": "string"
+      },
+      "FallbackSourceTier": {
+        "enum": [
+          "fast"
+        ],
+        "type": "string"
+      }
+    }
+  }
+}
