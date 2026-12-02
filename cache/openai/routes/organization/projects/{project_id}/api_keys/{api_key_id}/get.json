@@ -1,5 +1,5 @@
 {
-  "description": "Retrieves an API key in the project.",
+  "description": "Retrieves an API key's current retained metadata in the project.\n\nSet `include_disabled=true` to retrieve disabled or revoked keys, or active\nkeys whose owners have lost project access. Revoked keys return\n`status: \"inactive\"`. Without this option, existing not-found responses are\npreserved. Keys whose owner or redacted value is no longer retained return\n`404` even when `include_disabled=true`.\n",
   "operationId": "retrieve-project-api-key",
   "parameters": [
     {
@@ -18,6 +18,16 @@
       "required": true,
       "schema": {
         "type": "string"
+      }
+    },
+    {
+      "description": "Allow retrieval of disabled or revoked keys with retained owner and redacted metadata. Also returns active keys whose owners have lost project access; their `owner_project_access` is `inactive`. Defaults to `false`, preserving existing not-found responses.\n",
+      "in": "query",
+      "name": "include_disabled",
+      "required": false,
+      "schema": {
+        "default": false,
+        "type": "boolean"
       }
     }
   ],
@@ -40,7 +50,7 @@
           }
         }
       },
-      "description": "The project is archived."
+      "description": "The query parameters are invalid or the project is archived."
     },
     "403": {
       "content": {
@@ -60,7 +70,7 @@
           }
         }
       },
-      "description": "The project or API key was not found."
+      "description": "The project or API key was not found, the key is not visible with the requested options, or its owner or redacted value is no longer retained.\n"
     },
     "429": {
       "content": {
@@ -91,6 +101,9 @@
             "description": "The Unix timestamp (in seconds) of when the API key was created",
             "format": "unixtime",
             "type": "integer"
+          },
+          "deleted_at": {
+            "$ref": "#/components/schemas/deleted_at"
           },
           "expires_at": {
             "anyOf": [
@@ -162,6 +175,9 @@
           },
           "spend_limit": {
             "$ref": "#/components/schemas/spend_limit"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProjectApiKeyStatus"
           }
         },
         "required": [
@@ -169,6 +185,7 @@
           "redacted_value",
           "name",
           "created_at",
+          "status",
           "last_used_at",
           "id",
           "owner_project_access",
@@ -206,6 +223,18 @@
           "error"
         ],
         "type": "object"
+      },
+      "deleted_at": {
+        "anyOf": [
+          {
+            "description": "The Unix timestamp (in seconds) when the key was revoked, or null if unavailable.",
+            "format": "unixtime",
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "ProjectApiKeyOwnerServiceAccount": {
         "description": "The service account that owns a project API key.",
@@ -280,6 +309,13 @@
             "type": "null"
           }
         ]
+      },
+      "ProjectApiKeyStatus": {
+        "enum": [
+          "active",
+          "inactive"
+        ],
+        "type": "string"
       },
       "Error": {
         "properties": {

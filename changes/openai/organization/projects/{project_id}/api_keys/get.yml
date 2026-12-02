@@ -286,3 +286,94 @@
       after: '{"enum":["inactive","enforcing"],"type":"string"}'
   date: '2026-12-02'
   diff_url: https://github.com/gr2m/ai-provider-monitor/pull/1313
+- change: changed
+  target: route
+  breaking: false
+  deprecated: false
+  doc_only: true
+  note: Operation description expanded with status filtering behavior, retention, pagination guidance, and omissions.
+  paths:
+    - path: description
+      before: Returns a list of API keys in the project.
+      after: |
+        Returns a list of API keys in the project. Use `status` to list active,
+        inactive, or all retained keys. Inactive keys include expired, disabled,
+        and revoked keys. Omitting `status` preserves the existing results and
+        ordering, which can include expired keys.
+
+        Status-filtered lists may take time to reflect changes, including revocations.
+        Keep filters unchanged between pages; each page is a separate read. To check
+        a known key's current retained metadata, use the retrieve endpoint with
+        `include_disabled=true`. Keys whose owner or redacted value is no longer
+        retained are omitted.
+  date: '2026-12-02'
+- change: added
+  target: request
+  breaking: false
+  deprecated: false
+  doc_only: false
+  note: Added `status` query parameter to filter keys by credential status (active, inactive, all).
+  paths:
+    - path: parameters[4]
+      before: 'null'
+      after: '{"description":"Filter by the credential''s status, independently of its owner''s project access. Use `active` for enabled, unexpired keys, `inactive` for expired, disabled, or revoked keys, or `all` for both. If omitted, existing results and ordering are preserved, which can include expired keys.\n","in":"query","name":"status","required":false,"schema":{"$ref":"#/components/schemas/ProjectApiKeyStatusFilter"}}'
+    - path: components/schemas/ProjectApiKeyStatusFilter
+      before: 'null'
+      after: '{"enum":["active","inactive","all"],"type":"string"}'
+  date: '2026-12-02'
+- change: changed
+  target: request
+  breaking: false
+  deprecated: false
+  doc_only: true
+  note: Clarified `owner_project_access` semantics and its independence from key `status`.
+  paths:
+    - path: parameters[3]/description
+      before: |
+        Filter API keys by whether the owner currently has effective access to the project. Use `active` for owners with access, `inactive` for owners without access, or `any` for all enabled project API keys. If omitted, the endpoint applies its existing membership-based visibility rules, which may exclude some enabled keys.
+      after: |
+        Filter API keys by whether the owner currently has effective access to the project. Use `active` for owners with access, `inactive` for owners without access, or `any` to include retained keys whose owners have lost access. This filter is independent of the key's `status`. If omitted, the endpoint applies its existing membership-based visibility rules.
+  date: '2026-12-02'
+- change: changed
+  target: response
+  breaking: false
+  deprecated: false
+  doc_only: true
+  note: 400 response description expanded to include orgs without history listing for `status=inactive` or `all`.
+  paths:
+    - path: responses/400/description
+      before: The listing parameters are invalid or the project is archived.
+      after: |
+        The listing parameters are invalid, the project is archived, or `status=inactive` or `status=all` was requested when history listing is not available for the organization.
+  date: '2026-12-02'
+- change: added
+  target: response
+  breaking: false
+  deprecated: false
+  doc_only: false
+  note: Added `status` field to ProjectApiKey (enum active|inactive); field is now required in responses.
+  paths:
+    - path: components/schemas/ProjectApiKey/properties/status
+      before: 'null'
+      after: '{"$ref":"#/components/schemas/ProjectApiKeyStatus"}'
+    - path: components/schemas/ProjectApiKey/required
+      before: '["object","redacted_value","name","created_at","last_used_at","id","owner_project_access","owner"]'
+      after: '["object","redacted_value","name","created_at","status","last_used_at","id","owner_project_access","owner"]'
+    - path: components/schemas/ProjectApiKeyStatus
+      before: 'null'
+      after: '{"enum":["active","inactive"],"type":"string"}'
+  date: '2026-12-02'
+- change: added
+  target: response
+  breaking: false
+  deprecated: false
+  doc_only: false
+  note: Added `deleted_at` field to ProjectApiKey indicating revocation time (nullable unixtime).
+  paths:
+    - path: components/schemas/ProjectApiKey/properties/deleted_at
+      before: 'null'
+      after: '{"$ref":"#/components/schemas/deleted_at"}'
+    - path: components/schemas/deleted_at
+      before: 'null'
+      after: '{"anyOf":[{"description":"The Unix timestamp (in seconds) when the key was revoked, or null if unavailable.","format":"unixtime","type":"integer"},{"type":"null"}]}'
+  date: '2026-12-02'
