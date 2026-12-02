@@ -1,5 +1,5 @@
 {
-  "description": "Returns a list of API keys in the project.",
+  "description": "Returns a list of API keys in the project. Use `status` to list active,\ninactive, or all retained keys. Inactive keys include expired, disabled,\nand revoked keys. Omitting `status` preserves the existing results and\nordering, which can include expired keys.\n\nStatus-filtered lists may take time to reflect changes, including revocations.\nKeep filters unchanged between pages; each page is a separate read. To check\na known key's current retained metadata, use the retrieve endpoint with\n`include_disabled=true`. Keys whose owner or redacted value is no longer\nretained are omitted.\n",
   "operationId": "list-project-api-keys",
   "parameters": [
     {
@@ -31,7 +31,7 @@
       }
     },
     {
-      "description": "Filter API keys by whether the owner currently has effective access to the project. Use `active` for owners with access, `inactive` for owners without access, or `any` for all enabled project API keys. If omitted, the endpoint applies its existing membership-based visibility rules, which may exclude some enabled keys.\n",
+      "description": "Filter API keys by whether the owner currently has effective access to the project. Use `active` for owners with access, `inactive` for owners without access, or `any` to include retained keys whose owners have lost access. This filter is independent of the key's `status`. If omitted, the endpoint applies its existing membership-based visibility rules.\n",
       "in": "query",
       "name": "owner_project_access",
       "required": false,
@@ -42,6 +42,15 @@
           "any"
         ],
         "type": "string"
+      }
+    },
+    {
+      "description": "Filter by the credential's status, independently of its owner's project access. Use `active` for enabled, unexpired keys, `inactive` for expired, disabled, or revoked keys, or `all` for both. If omitted, existing results and ordering are preserved, which can include expired keys.\n",
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+        "$ref": "#/components/schemas/ProjectApiKeyStatusFilter"
       }
     }
   ],
@@ -64,7 +73,7 @@
           }
         }
       },
-      "description": "The listing parameters are invalid or the project is archived."
+      "description": "The listing parameters are invalid, the project is archived, or `status=inactive` or `status=all` was requested when history listing is not available for the organization.\n"
     },
     "403": {
       "content": {
@@ -108,6 +117,14 @@
   ],
   "components": {
     "schemas": {
+      "ProjectApiKeyStatusFilter": {
+        "enum": [
+          "active",
+          "inactive",
+          "all"
+        ],
+        "type": "string"
+      },
       "ProjectApiKeyListResponse": {
         "properties": {
           "data": {
@@ -190,6 +207,9 @@
             "format": "unixtime",
             "type": "integer"
           },
+          "deleted_at": {
+            "$ref": "#/components/schemas/deleted_at"
+          },
           "expires_at": {
             "anyOf": [
               {
@@ -260,6 +280,9 @@
           },
           "spend_limit": {
             "$ref": "#/components/schemas/spend_limit"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProjectApiKeyStatus"
           }
         },
         "required": [
@@ -267,6 +290,7 @@
           "redacted_value",
           "name",
           "created_at",
+          "status",
           "last_used_at",
           "id",
           "owner_project_access",
@@ -313,6 +337,18 @@
           "code"
         ],
         "type": "object"
+      },
+      "deleted_at": {
+        "anyOf": [
+          {
+            "description": "The Unix timestamp (in seconds) when the key was revoked, or null if unavailable.",
+            "format": "unixtime",
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "ProjectApiKeyOwnerServiceAccount": {
         "description": "The service account that owns a project API key.",
@@ -387,6 +423,13 @@
             "type": "null"
           }
         ]
+      },
+      "ProjectApiKeyStatus": {
+        "enum": [
+          "active",
+          "inactive"
+        ],
+        "type": "string"
       },
       "MisalignmentErrorDetailsResource": {
         "properties": {
