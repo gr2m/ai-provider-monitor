@@ -1378,6 +1378,48 @@ components:
         - data
         - has_more
       type: object
+    ApiKeySpendLimitBody:
+      description: Represents a hard spend limit configured for a project API key.
+      properties:
+        currency:
+          default: USD
+          description: The currency for the threshold amount. Currently, only `USD` is supported.
+          enum:
+            - USD
+          type: string
+          x-stainless-const: true
+        enforcement:
+          $ref: "#/components/schemas/ApiKeySpendLimitEnforcementBody"
+          description: The current enforcement state of the hard spend limit.
+        interval:
+          default: month
+          description: The time interval for evaluating spend against the threshold. Currently, only `month` is supported.
+          enum:
+            - month
+          type: string
+          x-stainless-const: true
+        threshold_amount:
+          description: The monthly hard spend limit amount, in USD cents.
+          type: integer
+      required:
+        - threshold_amount
+        - currency
+        - interval
+        - enforcement
+      type: object
+    ApiKeySpendLimitEnforcementBody:
+      properties:
+        status:
+          $ref: "#/components/schemas/ApiKeySpendLimitEnforcementStatus"
+          description: The status is `enforcing` while the spend limit is blocking requests made with this API key, and `inactive` otherwise.
+      required:
+        - status
+      type: object
+    ApiKeySpendLimitEnforcementStatus:
+      enum:
+        - inactive
+        - enforcing
+      type: string
     ApplyPatchCallOutputStatus:
       enum:
         - completed
@@ -25638,6 +25680,11 @@ components:
             description: API key scope.
             type: string
           type: array
+        spend_limit:
+          anyOf:
+            - $ref: "#/components/schemas/CreateSpendLimitParams"
+              description: The monthly hard spend limit for the new API key.
+            - type: "null"
       required: []
       type: object
     CreateResponse:
@@ -26047,6 +26094,32 @@ components:
         - currency
         - interval
         - notification_channel
+      type: object
+    CreateSpendLimitParams:
+      description: The monthly hard spend limit to set on the API key.
+      properties:
+        currency:
+          default: USD
+          description: The currency for the threshold amount. Currently, only `USD` is supported.
+          enum:
+            - USD
+          type: string
+          x-stainless-const: true
+        interval:
+          default: month
+          description: The time interval for evaluating spend against the threshold. Currently, only `month` is supported.
+          enum:
+            - month
+          type: string
+          x-stainless-const: true
+        threshold_amount:
+          description: The monthly hard spend limit amount, in USD cents.
+          minimum: 1
+          type: integer
+      required:
+        - threshold_amount
+        - currency
+        - interval
       type: object
     CreateSubagentCallItemResource:
       additionalProperties: false
@@ -47546,6 +47619,8 @@ components:
         redacted_value:
           description: The redacted value of the API key
           type: string
+        spend_limit:
+          $ref: "#/components/schemas/spend_limit"
       required:
         - object
         - redacted_value
@@ -48191,6 +48266,8 @@ components:
           const: organization.project.service_account.api_key
           description: The object type, which is always `organization.project.service_account.api_key`
           type: string
+        spend_limit:
+          $ref: "#/components/schemas/spend_limit"
         value:
           type: string
       required:
@@ -48217,6 +48294,8 @@ components:
         name:
           description: The name of the service account being created.
           type: string
+        spend_limit:
+          $ref: "#/components/schemas/properties-spend_limit"
       required:
         - name
       type: object
@@ -65403,6 +65482,11 @@ components:
             - organization.project.service_account.api_key
           type: string
           x-stainless-const: true
+        spend_limit:
+          anyOf:
+            - $ref: "#/components/schemas/ApiKeySpendLimitBody"
+              description: The hard spend limit for this API key, or null if no limit is configured.
+            - type: "null"
         value:
           description: The unredacted API key value.
           type: string
@@ -71006,6 +71090,8 @@ components:
             - scopes
         - required:
             - expires_in_seconds
+        - required:
+            - spend_limit
       properties:
         expires_in_seconds:
           description: Number of seconds from this request until the API key expires. Must comply with the organization and project expiry policies. Expired keys cannot be updated. Retrying resets the expiry relative to the new request. Omit to keep the current expiration.
@@ -71017,6 +71103,11 @@ components:
           items:
             type: string
           type: array
+        spend_limit:
+          anyOf:
+            - $ref: "#/components/schemas/UpdateProjectKeySpendLimitParams"
+              description: The monthly hard spend limit for this API key. Set to `null` to remove the limit.
+            - type: "null"
       required: []
       type: object
     UpdateProjectDataRetentionBody:
@@ -71034,6 +71125,32 @@ components:
           type: string
       required:
         - retention_type
+      type: object
+    UpdateProjectKeySpendLimitParams:
+      description: The monthly hard spend limit for this API key. Set to `null` to remove the limit.
+      properties:
+        currency:
+          default: USD
+          description: The currency for the threshold amount. Currently, only `USD` is supported.
+          enum:
+            - USD
+          type: string
+          x-stainless-const: true
+        interval:
+          default: month
+          description: The time interval for evaluating spend against the threshold. Currently, only `month` is supported.
+          enum:
+            - month
+          type: string
+          x-stainless-const: true
+        threshold_amount:
+          description: The monthly hard spend limit amount, in USD cents.
+          minimum: 1
+          type: integer
+      required:
+        - threshold_amount
+        - currency
+        - interval
       type: object
     UpdateProjectServiceAccountBody:
       description: Parameters for updating a project service account.
@@ -76350,6 +76467,11 @@ components:
       description: A transparent PNG overlaid on the first image to guide the edit. Must match that image's dimensions after orientation and contain transparent pixels. Supports GPT Image 2.5 and 2.6. Cannot be combined with mask.
       format: binary
       type: string
+    properties-spend_limit:
+      anyOf:
+        - $ref: "#/components/schemas/CreateSpendLimitParams"
+          description: The monthly hard spend limit for the initial API key. You cannot set a spend limit when `create_service_account_only` is `true`.
+        - type: "null"
     properties-store:
       description: Whether to store the forked session. Omission inherits the stored session's setting.
       type: boolean
@@ -76376,6 +76498,11 @@ components:
       required:
         - id
       type: object
+    spend_limit:
+      anyOf:
+        - $ref: "#/components/schemas/ApiKeySpendLimitBody"
+          description: The hard spend limit for this API key, or null if no limit is configured.
+        - type: "null"
     store:
       description: Whether to store the session for later forking and recording download. Defaults to false for new sessions.
       type: boolean
@@ -96406,11 +96533,12 @@ paths:
         group: administration
     post:
       description: |
-        Updates the scopes and/or expiration of an existing API key in the project, including a
-        service-account-owned key. Requires permission to write project API keys.
+        Updates the scopes, expiration, or monthly hard spend limit of an existing
+        project API key, including keys owned by service accounts. Requires
+        permission to write project API keys.
 
-        Provide at least one of `scopes` or `expires_in_seconds`. Omitted fields stay
-        unchanged; neither field accepts `null`. Both changes are saved together.
+        Provide at least one of `scopes`, `expires_in_seconds`, or `spend_limit`.
+        Omitted fields stay unchanged. Set `spend_limit` to `null` to remove the limit.
 
         `scopes` replaces the key's scope restrictions using the same scope identifiers
         as the dashboard. An empty array means All permissions, subject to the owner's

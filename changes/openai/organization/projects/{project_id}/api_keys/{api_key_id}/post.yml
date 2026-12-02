@@ -22,3 +22,97 @@
       after: '"organization.project.api_key"'
   date: '2026-11-20'
   diff_url: https://github.com/gr2m/ai-provider-monitor/pull/1267
+- change: added
+  target: request
+  breaking: false
+  deprecated: false
+  doc_only: false
+  note: Added support to set or remove a monthly hard spend limit via `spend_limit` in the request body.
+  paths:
+    - path: $.components.schemas.UpdateProjectApiKeyBody.properties.spend_limit
+      before: 'null'
+      after: '{"anyOf":[{"$ref":"#/components/schemas/UpdateProjectKeySpendLimitParams","description":"The monthly hard spend limit for this API key. Set to `null` to remove the limit."},{"type":"null"}]}'
+    - path: $.components.schemas.UpdateProjectKeySpendLimitParams
+      before: 'null'
+      after: '{"description":"The monthly hard spend limit for this API key. Set to `null` to remove the limit.","properties":{"currency":{"default":"USD","description":"The currency for the threshold amount. Currently, only `USD` is supported.","enum":["USD"],"type":"string"},"interval":{"default":"month","description":"The time interval for evaluating spend against the threshold. Currently, only `month` is supported.","enum":["month"],"type":"string"},"threshold_amount":{"description":"The monthly hard spend limit amount, in USD cents.","minimum":1,"type":"integer"}},"required":["threshold_amount","currency","interval"],"type":"object"}'
+  date: '2026-12-02'
+- change: changed
+  target: request
+  breaking: false
+  deprecated: false
+  doc_only: false
+  note: Validation updated to allow requests providing only `spend_limit` (alongside existing options).
+  paths:
+    - path: $.components.schemas.UpdateProjectApiKeyBody.anyOf
+      before: '[{"required":["scopes"]},{"required":["expires_in_seconds"]}]'
+      after: '[{"required":["scopes"]},{"required":["expires_in_seconds"]},{"required":["spend_limit"]}]'
+  date: '2026-12-02'
+- change: added
+  target: response
+  breaking: false
+  deprecated: false
+  doc_only: false
+  note: Project API key objects now include a `spend_limit` field describing the configured hard spend limit.
+  paths:
+    - path: $.components.schemas.ProjectApiKey.properties.spend_limit
+      before: 'null'
+      after: '{"$ref":"#/components/schemas/spend_limit"}'
+    - path: $.components.schemas.spend_limit
+      before: 'null'
+      after: '{"anyOf":[{"$ref":"#/components/schemas/ApiKeySpendLimitBody","description":"The hard spend limit for this API key, or null if no limit is configured."},{"type":"null"}]}'
+    - path: $.components.schemas.ApiKeySpendLimitBody
+      before: 'null'
+      after: '{"description":"Represents a hard spend limit configured for a project API key.","properties":{"currency":{"default":"USD","description":"The currency for the threshold amount. Currently, only `USD` is supported.","enum":["USD"],"type":"string"},"enforcement":{"$ref":"#/components/schemas/ApiKeySpendLimitEnforcementBody","description":"The current enforcement state of the hard spend limit."},"interval":{"default":"month","description":"The time interval for evaluating spend against the threshold. Currently, only `month` is supported.","enum":["month"],"type":"string"},"threshold_amount":{"description":"The monthly hard spend limit amount, in USD cents.","type":"integer"}},"required":["threshold_amount","currency","interval","enforcement"],"type":"object"}'
+    - path: $.components.schemas.ApiKeySpendLimitEnforcementBody
+      before: 'null'
+      after: '{"properties":{"status":{"$ref":"#/components/schemas/ApiKeySpendLimitEnforcementStatus","description":"The status is `enforcing` while the spend limit is blocking requests made with this API key, and `inactive` otherwise."}},"required":["status"],"type":"object"}'
+    - path: $.components.schemas.ApiKeySpendLimitEnforcementStatus
+      before: 'null'
+      after: '{"enum":["inactive","enforcing"],"type":"string"}'
+  date: '2026-12-02'
+- change: changed
+  target: route
+  breaking: false
+  deprecated: false
+  doc_only: true
+  note: Route description updated to document `spend_limit` support and null-to-remove behavior; wording updated around service account keys.
+  paths:
+    - path: $.description
+      before: |
+        Updates the scopes and/or expiration of an existing API key in the project, including a
+        service-account-owned key. Requires permission to write project API keys.
+
+        Provide at least one of `scopes` or `expires_in_seconds`. Omitted fields stay
+        unchanged; neither field accepts `null`. Both changes are saved together.
+
+        `scopes` replaces the key's scope restrictions using the same scope identifiers
+        as the dashboard. An empty array means All permissions, subject to the owner's
+        effective access; it does not mean no access. Use `["api.all.read"]` for read-only
+        access or specific scopes such as `["api.files.read"]` for restricted access.
+        This does not change user or service-account roles or grant admin permissions.
+        Scope changes follow the same authentication-cache propagation as dashboard edits.
+
+        Provide `expires_in_seconds` to set the expiration relative to this request.
+        The value must satisfy the organization's and project's expiry policies.
+        Expired keys cannot be updated. Retrying resets the expiration relative to
+        the new request. The response contains only the redacted key, not its secret.
+      after: |
+        Updates the scopes, expiration, or monthly hard spend limit of an existing
+        project API key, including keys owned by service accounts. Requires
+        permission to write project API keys.
+
+        Provide at least one of `scopes`, `expires_in_seconds`, or `spend_limit`.
+        Omitted fields stay unchanged. Set `spend_limit` to `null` to remove the limit.
+
+        `scopes` replaces the key's scope restrictions using the same scope identifiers
+        as the dashboard. An empty array means All permissions, subject to the owner's
+        effective access; it does not mean no access. Use `["api.all.read"]` for read-only
+        access or specific scopes such as `["api.files.read"]` for restricted access.
+        This does not change user or service-account roles or grant admin permissions.
+        Scope changes follow the same authentication-cache propagation as dashboard edits.
+
+        Provide `expires_in_seconds` to set the expiration relative to this request.
+        The value must satisfy the organization's and project's expiry policies.
+        Expired keys cannot be updated. Retrying resets the expiration relative to
+        the new request. The response contains only the redacted key, not its secret.
+  date: '2026-12-02'
