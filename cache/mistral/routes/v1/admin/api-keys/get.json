@@ -50,7 +50,7 @@
       "content": {
         "application/json": {
           "schema": {
-            "$ref": "#/components/schemas/APIKeysExtendedOUT"
+            "$ref": "#/components/schemas/AdminAPIKeysOut"
           }
         }
       },
@@ -68,12 +68,12 @@
   ],
   "components": {
     "schemas": {
-      "APIKeysExtendedOUT": {
+      "AdminAPIKeysOut": {
         "properties": {
           "keys": {
             "description": "API keys for the Organization.",
             "items": {
-              "$ref": "#/components/schemas/APIKeyExtendedOUT"
+              "$ref": "#/components/schemas/AdminAPIKeyOut"
             },
             "title": "Keys",
             "type": "array"
@@ -82,27 +82,11 @@
         "required": [
           "keys"
         ],
-        "title": "APIKeysExtendedOUT",
+        "title": "AdminAPIKeysOut",
         "type": "object"
       },
-      "APIKeyExtendedOUT": {
+      "AdminAPIKeyOut": {
         "properties": {
-          "actions": {
-            "$ref": "#/components/schemas/APIKeyActions",
-            "description": "Per-action availability for this API key (e.g. whether it can be rotated or deleted)."
-          },
-          "can_delete": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Whether you can delete this API key.",
-            "title": "Can Delete"
-          },
           "created_at": {
             "anyOf": [
               {
@@ -125,9 +109,9 @@
                 "type": "null"
               }
             ],
-            "description": "User or API key that created this API key.",
+            "description": "Display name of the user who owns the API key. Null for keys not owned by a user.",
             "examples": [
-              "alice.martin@example.com"
+              "Alice Martin"
             ],
             "title": "Created By"
           },
@@ -141,7 +125,7 @@
                 "type": "null"
               }
             ],
-            "description": "Date when the API key expires.",
+            "description": "Date when the API key expires. Null if it never expires.",
             "title": "Expiration Date"
           },
           "hidden_key": {
@@ -153,22 +137,19 @@
             "type": "string"
           },
           "key": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Plaintext API key value. Only returned at creation time.",
+            "deprecated": true,
+            "description": "Deprecated: always null. The plaintext API key value is only returned when the key is created.",
             "examples": [
-              "HQSxfB7IaJRKNHRv0e5OAYJNO1h2Ug6Y"
+              null
             ],
-            "title": "Key"
+            "title": "Key",
+            "type": "null"
           },
           "key_id": {
             "description": "API key ID.",
+            "examples": [
+              "9b2d6f4e-1c3a-4e8b-a5f7-2d0c8e6b4a1f"
+            ],
             "format": "uuid",
             "title": "Key Id",
             "type": "string"
@@ -183,7 +164,7 @@
                 "type": "null"
               }
             ],
-            "description": "Date when the API key was last used.",
+            "description": "Date when the API key was last used. Null if it was never used.",
             "title": "Last Used"
           },
           "name": {
@@ -210,7 +191,10 @@
                 "type": "null"
               }
             ],
-            "description": "Product the API key belongs to."
+            "description": "Product the API key is restricted to. Null for general API keys.",
+            "examples": [
+              "Vibe"
+            ]
           },
           "service_account_id": {
             "anyOf": [
@@ -254,7 +238,10 @@
                 "type": "null"
               }
             ],
-            "description": "Workspace ID for the API key.",
+            "description": "ID of the Workspace the API key belongs to.",
+            "examples": [
+              "7c1e5a9d-3f2b-4d6e-8a0c-5b9f1e3d7a2c"
+            ],
             "title": "Workspace Id"
           },
           "workspace_name": {
@@ -266,7 +253,7 @@
                 "type": "null"
               }
             ],
-            "description": "Name of the Workspace for the API key.",
+            "description": "Name of the Workspace the API key belongs to.",
             "examples": [
               "Product Team"
             ],
@@ -275,77 +262,19 @@
         },
         "required": [
           "key_id",
-          "key",
           "name",
           "hidden_key",
           "created_at",
           "expiration_date",
-          "actions",
+          "last_used",
           "workspace_id",
           "workspace_name",
+          "user_id",
+          "service_account_id",
           "created_by",
-          "product",
-          "last_used",
-          "can_delete"
+          "product"
         ],
-        "title": "APIKeyExtendedOUT",
-        "type": "object"
-      },
-      "APIKeyActions": {
-        "description": "Per-action availability for an API key, keyed by action name.\n\nThis is the generic, reusable shape for surfacing what a viewer may do with a resource on\nget/list endpoints: each action maps to a value that is either available or unavailable with an\noptional reason code. Add fields here as more actions are exposed.\n\nEvery action is opt-in: fields default to ``None`` (the action is absent), and an absent action\nmeans \"unavailable, with no specified reason\". An action is only available when a producer\nexplicitly sets it to ``ActionAvailable``. This keeps permissions opt-in rather than opt-out, so\nforgetting to populate an action can never accidentally expose it.",
-        "properties": {
-          "delete": {
-            "anyOf": [
-              {
-                "discriminator": {
-                  "mapping": {
-                    "available": "#/components/schemas/ActionAvailable",
-                    "unavailable": "#/components/schemas/ActionUnavailable_DeleteUnavailableReason_"
-                  },
-                  "propertyName": "status"
-                },
-                "oneOf": [
-                  {
-                    "$ref": "#/components/schemas/ActionAvailable"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ActionUnavailable_DeleteUnavailableReason_"
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Delete"
-          },
-          "rotate": {
-            "anyOf": [
-              {
-                "discriminator": {
-                  "mapping": {
-                    "available": "#/components/schemas/ActionAvailable",
-                    "unavailable": "#/components/schemas/ActionUnavailable_RotateUnavailableReason_"
-                  },
-                  "propertyName": "status"
-                },
-                "oneOf": [
-                  {
-                    "$ref": "#/components/schemas/ActionAvailable"
-                  },
-                  {
-                    "$ref": "#/components/schemas/ActionUnavailable_RotateUnavailableReason_"
-                  }
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rotate"
-          }
-        },
-        "title": "APIKeyActions",
+        "title": "AdminAPIKeyOut",
         "type": "object"
       },
       "APIKeyProduct": {
@@ -355,81 +284,6 @@
           "Vibe"
         ],
         "title": "APIKeyProduct",
-        "type": "string"
-      },
-      "ActionAvailable": {
-        "description": "The viewer may perform the action on the resource.",
-        "properties": {
-          "status": {
-            "const": "available",
-            "default": "available",
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "title": "ActionAvailable",
-        "type": "object"
-      },
-      "ActionUnavailable_DeleteUnavailableReason_": {
-        "properties": {
-          "reason": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/DeleteUnavailableReason"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "status": {
-            "const": "unavailable",
-            "default": "unavailable",
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "title": "ActionUnavailable[DeleteUnavailableReason]",
-        "type": "object"
-      },
-      "ActionUnavailable_RotateUnavailableReason_": {
-        "properties": {
-          "reason": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RotateUnavailableReason"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "status": {
-            "const": "unavailable",
-            "default": "unavailable",
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "title": "ActionUnavailable[RotateUnavailableReason]",
-        "type": "object"
-      },
-      "DeleteUnavailableReason": {
-        "description": "Machine-readable reason why an API key cannot be deleted.\n\nDeletion eligibility currently turns on a single request-scoped permission: whether the acting\nuser may delete (archive) the key. The reason is therefore determined where the acting user is\nknown (e.g. the dashboard), not from the key's scope or state. Consumers should treat unknown\nvalues as \"delete unavailable\".",
-        "enum": [
-          "not_allowed"
-        ],
-        "title": "DeleteUnavailableReason",
-        "type": "string"
-      },
-      "RotateUnavailableReason": {
-        "description": "Machine-readable reason why an API key cannot be rotated.\n\nThis is the single field shared across services to describe rotation eligibility. An absent\nreason (None) means the key can be rotated; any value means it cannot, and identifies why so\nconsumers (e.g. the dashboard rotate button) can show an appropriate message without hardcoding\nthe rules. Consumers should treat unknown values as \"rotation unavailable\".\n\nKey-state reasons depend on the key's own state (e.g. expiry) and are determined where the key\nlives, e.g. Albe. Permission-based reasons are request-scoped (they depend on who is asking) and can\nonly be determined where the acting user is known, e.g. the dashboard. When both apply, the\nkey-state reason wins.",
-        "enum": [
-          "unsupported_scope",
-          "key_expired",
-          "not_allowed"
-        ],
-        "title": "RotateUnavailableReason",
         "type": "string"
       }
     }
