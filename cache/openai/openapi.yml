@@ -49153,6 +49153,11 @@ components:
             - description: API source (agents_api or unlabeled) when grouped by api_source; otherwise null. Unlabeled includes records without published source attribution.
               type: string
             - type: "null"
+        completion_window:
+          anyOf:
+            - $ref: "#/components/schemas/ReportedCompletionWindow"
+              description: The background completion window for this result. When group_by includes completion_window, the value is 2h, 8h, or unlabeled if the window is unknown or does not apply. Otherwise, the value is null.
+            - type: "null"
         line_item:
           anyOf:
             - type: string
@@ -58775,6 +58780,12 @@ components:
         - refusal
       title: Refusal
       type: object
+    ReportedCompletionWindow:
+      enum:
+        - 2h
+        - 8h
+        - unlabeled
+      type: string
     ResolvedImageContextCompressionEnum:
       enum:
         - enabled
@@ -71735,6 +71746,8 @@ components:
             - description: When `group_by=batch`, this field tells whether the grouped usage result is batch or not.
               type: boolean
             - type: "null"
+        completion_window:
+          $ref: "#/components/schemas/completion_window"
         input_audio_tokens:
           description: The aggregated number of uncached audio input tokens used.
           type: integer
@@ -71843,7 +71856,8 @@ components:
               "api_key_id": "key_abc",
               "model": "gpt-6.2-astra",
               "batch": false,
-              "service_tier": "default"
+              "service_tier": "default",
+              "completion_window": null
           }
         name: Completions usage object
     UsageEmbeddingsResult:
@@ -76437,6 +76451,11 @@ components:
       required:
         - message
       type: object
+    completion_window:
+      anyOf:
+        - $ref: "#/components/schemas/ReportedCompletionWindow"
+          description: The background completion window for this result. When group_by includes completion_window, the value is 2h, 8h, or unlabeled if the window is unknown or does not apply. Otherwise, the value is null.
+        - type: "null"
     complexity:
       description: Computation spent planning the image, independently of rendering quality. Uses the image model's configured default when omitted. For SVG output, controls the reference image, independently of the SVG author's reasoning.
       enum:
@@ -93604,7 +93623,7 @@ paths:
             items:
               type: string
             type: array
-        - description: Group the costs by the specified fields. Supported fields include `project_id`, `user_id`, `line_item`, `api_key_id`, and `api_source`. Support for combining `user_id` with `project_id` grouping or the `project_ids` filter depends on the organization and requested time range. Unsupported combinations return HTTP 400. When grouped by `api_source`, results use `agents_api` for attributed Agents API activity and `unlabeled` for all other activity. Without source grouping, `api_source` is null.
+        - description: Group the costs by the specified fields. Supported fields include `project_id`, `user_id`, `line_item`, `api_key_id`, `api_source`, and `completion_window`. Support for combining `user_id` with `project_id` grouping or the `project_ids` filter depends on the organization and requested time range. Unsupported combinations return HTTP 400. When grouped by `api_source`, results use `agents_api` for attributed Agents API activity and `unlabeled` for all other activity. Without source grouping, `api_source` is null. When grouped by `completion_window`, results use `2h`, `8h`, or `unlabeled` when no known or applicable window is available. Without window grouping, `completion_window` is null. Unlabeled does not imply Standard traffic. The field may be omitted when completion-window reporting is unavailable. Batch's 24h window and legacy Flex scheduling are not included. Existing line item names and exact-name filters are unchanged. Keep the same grouping and filters when following `next_page`.
           in: query
           name: group_by
           required: false
@@ -93616,6 +93635,7 @@ paths:
                 - line_item
                 - api_key_id
                 - api_source
+                - completion_window
               type: string
             type: array
         - description: |
@@ -101169,7 +101189,7 @@ paths:
           required: false
           schema:
             type: boolean
-        - description: Group the usage data by the specified fields. Support fields include `project_id`, `user_id`, `api_key_id`, `model`, `batch`, `service_tier`, `api_source` or any combination of them. When grouped by `api_source`, results use `agents_api` for attributed Agents API activity and `unlabeled` for all other activity. Without source grouping, `api_source` is null.
+        - description: Group the usage data by the specified fields. Support fields include `project_id`, `user_id`, `api_key_id`, `model`, `batch`, `service_tier`, `api_source`, `completion_window` or any combination of them. When grouped by `api_source`, results use `agents_api` for attributed Agents API activity and `unlabeled` for all other activity. Without source grouping, `api_source` is null. When grouped by `completion_window`, results use `2h`, `8h`, or `unlabeled` when no known or applicable window is available. Without window grouping, `completion_window` is null. Unlabeled does not imply Standard traffic. The field may be omitted when completion-window reporting is unavailable. Completion window is separate from `service_tier`; Batch's 24h window and legacy Flex scheduling are not included. Keep the same grouping and filters when following `next_page`.
           in: query
           name: group_by
           required: false
@@ -101183,6 +101203,7 @@ paths:
                 - batch
                 - service_tier
                 - api_source
+                - completion_window
               type: string
             type: array
         - description: |
