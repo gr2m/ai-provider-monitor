@@ -2655,8 +2655,22 @@ components:
                   description: The OpenAI geography derived from the storage region.
                   type: string
                 provider:
-                  $ref: "#/components/schemas/provider"
                   description: The external storage provider configuration.
+                  discriminator:
+                    propertyName: type
+                  oneOf:
+                    - $ref: "#/components/schemas/AwsExternalStorageProviderResponse"
+                    - $ref: "#/components/schemas/AzureExternalStorageProviderResponse"
+                    - $ref: "#/components/schemas/GcpExternalStorageProviderResponse"
+                    - $ref: "#/components/schemas/OciExternalStorageProviderResponse"
+                    - description: Registration of a custom endpoint. The audit event records only the provider type.
+                      properties:
+                        type:
+                          const: custom_endpoint
+                          type: string
+                      required:
+                        - type
+                      type: object
               type: object
             id:
               description: The ID of the external storage configuration.
@@ -6619,6 +6633,8 @@ components:
                 - type: "null"
             service_tier:
               $ref: "#/components/schemas/BetaServiceTierResponses"
+            storage_routing:
+              $ref: "#/components/schemas/Betastorage_routing"
             store:
               anyOf:
                 - default: true
@@ -16731,6 +16747,19 @@ components:
       required:
         - type
       type: object
+    BetaStorageRoutingParam:
+      additionalProperties: false
+      description: Routing for customer-hosted PSP storage.
+      properties:
+        routing_key:
+          anyOf:
+            - description: Customer-provided routing key for PSP storage.
+              maxLength: 128
+              minLength: 1
+              type: string
+            - type: "null"
+      required: []
+      type: object
     BetaSummaryTextContent:
       description: A summary text from the model.
       properties:
@@ -17998,6 +18027,11 @@ components:
       required:
         - message
       type: object
+    Betastorage_routing:
+      anyOf:
+        - $ref: "#/components/schemas/BetaStorageRoutingParam"
+          description: Routing for customer-hosted PSP storage.
+        - type: "null"
     BrowserAuthenticationFieldResource:
       additionalProperties: false
       description: A control in a registered browser-login form.
@@ -24245,6 +24279,7 @@ components:
             - $ref: "#/components/schemas/AzureExternalStorageProviderParams"
             - $ref: "#/components/schemas/GcpExternalStorageProviderParams"
             - $ref: "#/components/schemas/OciExternalStorageProviderParams"
+            - $ref: "#/components/schemas/CustomEndpointProviderParams"
       required:
         - project_id
         - provider
@@ -25773,6 +25808,8 @@ components:
                 - type: "null"
             service_tier:
               $ref: "#/components/schemas/ServiceTierResponses"
+            storage_routing:
+              $ref: "#/components/schemas/storage_routing"
             store:
               anyOf:
                 - default: true
@@ -27383,6 +27420,64 @@ components:
         - $ref: "#/components/schemas/CreateVoiceFromConsentRequest"
         - $ref: "#/components/schemas/CreateVoicePromptRequest"
       x-oai-default-discriminator-value: audio_sample
+    CreatedCustomEndpointProviderResponse:
+      properties:
+        endpoint_url:
+          type: string
+        signing_secret:
+          description: Signing secret returned only on creation.
+          type: string
+          x-openai-client-repr: false
+        signing_secret_hint:
+          type: string
+        type:
+          default: custom_endpoint
+          enum:
+            - custom_endpoint
+          type: string
+          x-stainless-const: true
+      required:
+        - type
+        - endpoint_url
+        - signing_secret_hint
+        - signing_secret
+      type: object
+    CustomEndpointProviderParams:
+      properties:
+        endpoint_url:
+          description: The base URL for your storage endpoint. Use an absolute `https://` URL of up to 2,048 characters without credentials, a query string, or a fragment.
+          maxLength: 2048
+          type: string
+        geography:
+          description: Required for a global project. Defaults to the assigned geography for a regional project and must match it when supplied.
+          type: string
+        type:
+          default: custom_endpoint
+          enum:
+            - custom_endpoint
+          type: string
+          x-stainless-const: true
+      required:
+        - type
+        - endpoint_url
+      type: object
+    CustomEndpointProviderResponse:
+      properties:
+        endpoint_url:
+          type: string
+        signing_secret_hint:
+          type: string
+        type:
+          default: custom_endpoint
+          enum:
+            - custom_endpoint
+          type: string
+          x-stainless-const: true
+      required:
+        - type
+        - endpoint_url
+        - signing_secret_hint
+      type: object
     CustomGrammarFormatParam:
       description: A grammar defined by the user.
       properties:
@@ -31972,6 +32067,43 @@ components:
         - workspace_id
         - created_at
       type: object
+    ExternalStorageCreateResource:
+      properties:
+        created_at:
+          format: unixtime
+          type: integer
+        geography:
+          type: string
+        id:
+          type: string
+        object:
+          default: organization.external_storage
+          enum:
+            - organization.external_storage
+          type: string
+          x-stainless-const: true
+        project_id:
+          type: string
+        provider:
+          discriminator:
+            propertyName: type
+          oneOf:
+            - $ref: "#/components/schemas/AwsExternalStorageProviderResponse"
+            - $ref: "#/components/schemas/AzureExternalStorageProviderResponse"
+            - $ref: "#/components/schemas/GcpExternalStorageProviderResponse"
+            - $ref: "#/components/schemas/OciExternalStorageProviderResponse"
+            - $ref: "#/components/schemas/CreatedCustomEndpointProviderResponse"
+        status:
+          $ref: "#/components/schemas/ExternalStorageStatus"
+      required:
+        - object
+        - id
+        - project_id
+        - provider
+        - geography
+        - status
+        - created_at
+      type: object
     ExternalStorageDeletedResource:
       properties:
         deleted:
@@ -32048,6 +32180,7 @@ components:
             - $ref: "#/components/schemas/AzureExternalStorageProviderResponse"
             - $ref: "#/components/schemas/GcpExternalStorageProviderResponse"
             - $ref: "#/components/schemas/OciExternalStorageProviderResponse"
+            - $ref: "#/components/schemas/CustomEndpointProviderResponse"
         status:
           $ref: "#/components/schemas/ExternalStorageStatus"
       required:
@@ -68749,6 +68882,19 @@ components:
           minItems: 1
           type: array
         - type: "null"
+    StorageRoutingParam:
+      additionalProperties: false
+      description: Routing for customer-hosted PSP storage.
+      properties:
+        routing_key:
+          anyOf:
+            - description: Customer-provided routing key for PSP storage.
+              maxLength: 128
+              minLength: 1
+              type: string
+            - type: "null"
+      required: []
+      type: object
     SubagentObjectResource:
       default: agent.session.subagent
       description: The object type for a subagent.
@@ -76523,14 +76669,6 @@ components:
     properties-store:
       description: Whether to store the forked session. Omission inherits the stored session's setting.
       type: boolean
-    provider:
-      discriminator:
-        propertyName: type
-      oneOf:
-        - $ref: "#/components/schemas/AwsExternalStorageProviderResponse"
-        - $ref: "#/components/schemas/AzureExternalStorageProviderResponse"
-        - $ref: "#/components/schemas/GcpExternalStorageProviderResponse"
-        - $ref: "#/components/schemas/OciExternalStorageProviderResponse"
     safety_identifier:
       anyOf:
         - description: A stable identifier for your end user, used for safety monitoring and abuse detection.
@@ -76550,6 +76688,11 @@ components:
       anyOf:
         - $ref: "#/components/schemas/ApiKeySpendLimitBody"
           description: The hard spend limit for this API key, or null if no limit is configured.
+        - type: "null"
+    storage_routing:
+      anyOf:
+        - $ref: "#/components/schemas/StorageRoutingParam"
+          description: Routing for customer-hosted PSP storage.
         - type: "null"
     store:
       description: Whether to store the session for later forking and recording download. Defaults to false for new sessions.
@@ -94124,7 +94267,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ExternalStorageResponse"
+                $ref: "#/components/schemas/ExternalStorageCreateResource"
           description: Success
         "400":
           content:
@@ -94285,6 +94428,35 @@ paths:
                 "created_at": 1711471300
               }
             title: OCI Object Storage
+          - request:
+              curl: |
+                curl -X POST https://api.openai.com/v1/organization/external_storage \
+                  -H "Authorization: Bearer $OPENAI_ADMIN_KEY" \
+                  -H "Content-Type: application/json" \
+                  -d '{
+                    "project_id": "proj_abc123",
+                    "provider": {
+                      "type": "custom_endpoint",
+                      "endpoint_url": "https://storage.example.com",
+                      "geography": "US"
+                    }
+                  }'
+            response: |
+              {
+                "object": "organization.external_storage",
+                "id": "extstorage_example",
+                "project_id": "proj_abc123",
+                "provider": {
+                  "type": "custom_endpoint",
+                  "endpoint_url": "https://storage.example.com",
+                  "signing_secret": "whsec_ZXhhbXBsZS1vbmx5LW5vdC1hLXNpZ25pbmcta2V5ISE=",
+                  "signing_secret_hint": "whsec_...ISE="
+                },
+                "geography": "US",
+                "status": "pending",
+                "created_at": 1711471533
+              }
+            title: Custom HTTPS endpoint
         group: administration
   /organization/external_storage/{external_storage_id}:
     delete:
@@ -107078,11 +107250,9 @@ paths:
                   id:
                     type: string
                   object:
+                    const: response.deleted
                     default: response.deleted
-                    enum:
-                      - response.deleted
                     type: string
-                    x-stainless-const: true
                 required:
                   - object
                   - deleted
@@ -107755,11 +107925,9 @@ paths:
                   id:
                     type: string
                   object:
+                    const: response.deleted
                     default: response.deleted
-                    enum:
-                      - response.deleted
                     type: string
-                    x-stainless-const: true
                 required:
                   - object
                   - deleted
