@@ -183,15 +183,14 @@ components:
             - enum:
                 - cartesia/sonic
                 - hexgrad/Kokoro-82M
-                - canopylabs/orpheus-3b-0.1-ft
               type: string
             - type: string
           description: |
-            The name of the model to query.<br> <br> [See all of Together AI's chat models](https://docs.together.ai/docs/serverless-models#audio-models) The current supported tts models are: - cartesia/sonic - hexgrad/Kokoro-82M - canopylabs/orpheus-3b-0.1-ft
-          example: canopylabs/orpheus-3b-0.1-ft
+            The name of the model to query.<br> <br> [See all of Together AI's chat models](https://docs.together.ai/docs/serverless-models#audio-models) The current supported tts models are: - cartesia/sonic - hexgrad/Kokoro-82M
+          example: hexgrad/Kokoro-82M
         response_encoding:
           default: pcm_f32le
-          description: Audio encoding of response. Only applicable when response_format is raw or pcm. Cartesia models respect this parameter and support all values. Orpheus, Kokoro, and Minimax models always return pcm_s16le regardless of this setting.
+          description: Audio encoding of response. Only applicable when response_format is raw or pcm. Cartesia models respect this parameter and support all values. Kokoro and Minimax models always return pcm_s16le regardless of this setting.
           enum:
             - pcm_f32le
             - pcm_s16le
@@ -208,7 +207,7 @@ components:
           type: string
         sample_rate:
           default: 44100
-          description: Sampling rate in Hz for the output audio. Cartesia and Minimax models respect this parameter. Orpheus and Kokoro models always output at 24000 Hz regardless of this setting.
+          description: Sampling rate in Hz for the output audio. Cartesia and Minimax models respect this parameter. Kokoro models always output at 24000 Hz regardless of this setting.
           type: integer
         stream:
           default: false
@@ -216,7 +215,7 @@ components:
           type: boolean
         voice:
           description: |
-            The voice to use for generating the audio. The voices supported are different for each model. For eg - for canopylabs/orpheus-3b-0.1-ft, one of the voices supported is tara, for hexgrad/Kokoro-82M, one of the voices supported is af_alloy and for cartesia/sonic, one of the voices supported is "friendly sidekick". <br> <br> You can view the voices supported for each model using the /v1/voices endpoint sending the model name as the query parameter. [View all supported voices here](https://docs.together.ai/docs/text-to-speech#supported-voices). <br> <br> `hexgrad/Kokoro-82M` additionally supports voice mixing, where two or more voices are combined into a single blended voice by joining their names with `+` (e.g. `af_bella+af_heart`). Optional per-voice weights can be provided in parentheses (e.g. `af_bella(2)+af_heart(1)`). Other models require a single voice name.
+            The voice to use for generating the audio. The voices supported are different for each model. For eg - for hexgrad/Kokoro-82M, one of the voices supported is af_alloy and for cartesia/sonic, one of the voices supported is "friendly sidekick". <br> <br> You can view the voices supported for each model using the /v1/voices endpoint sending the model name as the query parameter. [View all supported voices here](https://docs.together.ai/docs/text-to-speech#supported-voices). <br> <br> `hexgrad/Kokoro-82M` additionally supports voice mixing, where two or more voices are combined into a single blended voice by joining their names with `+` (e.g. `af_bella+af_heart`). Optional per-voice weights can be provided in parentheses (e.g. `af_bella(2)+af_heart(1)`). Other models require a single voice name.
           type: string
       required:
         - model
@@ -2427,6 +2426,9 @@ components:
     DE.CreateEndpointRequest:
       description: Request parameters for creating an endpoint.
       properties:
+        ipAllowlist:
+          allOf:
+            - $ref: "#/components/schemas/DE.IPAllowlist"
         name:
           description: Inference-addressable endpoint name to create.
           type: string
@@ -2961,6 +2963,9 @@ components:
           description: Unique endpoint identifier.
           readOnly: true
           type: string
+        ipAllowlist:
+          allOf:
+            - $ref: "#/components/schemas/DE.IPAllowlist"
         name:
           description: |-
             Project-qualified endpoint name in the form `<project_slug>/<endpoint_name>`.
@@ -3132,6 +3137,9 @@ components:
         etag:
           description: Current endpoint version. The update is rejected if this value no longer matches.
           type: string
+        ipAllowlist:
+          allOf:
+            - $ref: "#/components/schemas/DE.IPAllowlist"
         name:
           description: Updated endpoint string.
           type: string
@@ -3189,6 +3197,17 @@ components:
           type: integer
       required:
         - relation
+      type: object
+    DE.IPAllowlist:
+      description: Addresses allowed to call an endpoint for inference. While an endpoint has a list, inference requests from an address not on it are refused with HTTP 403.
+      properties:
+        cidrs:
+          description: At most 200 IPv4 or IPv6 addresses or CIDR ranges, such as `203.0.113.7` or `203.0.113.0/24`. Responses return each entry as a CIDR range in canonical form (`203.0.113.7/32`).
+          items:
+            type: string
+          type: array
+      required:
+        - cidrs
       type: object
     DE.InferenceInstanceType:
       description: GPU hardware configuration on which one inference replica can run.
@@ -3833,6 +3852,15 @@ components:
           description: Model, hardware, and runtime combinations certified for this config revision.
           items:
             $ref: "#/components/schemas/DE.Certification"
+          type: array
+        channels:
+          description: Release channels the revision belongs to, regardless of which channel was listed. `CONFIG_CHANNEL_RC` marks the newest certified revision of its config.
+          items:
+            enum:
+              - CONFIG_CHANNEL_STABLE
+              - CONFIG_CHANNEL_RC
+            type: string
+          readOnly: true
           type: array
         draftModel:
           description: Resource name of the draft model, using `projects/{draftProject}/models/{modelId}`; empty when speculative decoding is not enabled.
@@ -7048,7 +7076,6 @@ components:
             - ON_DEMAND
             - SCHEDULED_CAPACITY
           type: string
-          x-stainless-terraform-configurability: computed
         capacity_pool_id:
           description: ID of the capacity pool to use for the cluster. This field is optional and only applicable if the cluster is created from a capacity pool.
           type: string
@@ -7069,7 +7096,6 @@ components:
         duration_days:
           description: Duration in days to keep the cluster running.
           type: integer
-          x-stainless-terraform-configurability: computed
         gpu_type:
           description: Type of GPU to use in the cluster
           enum:
@@ -7123,7 +7149,6 @@ components:
         shared_volume:
           $ref: "#/components/schemas/GPUClustersSharedVolumeCreateRequest"
           description: Inline configuration to create a shared volume with the cluster creation.
-          x-stainless-terraform-configurability: computed
         slurm_image:
           description: Custom Slurm image for Slurm clusters.
           type: string
@@ -13019,7 +13044,7 @@ paths:
   /v1/billing/usage:
     get:
       description: |
-        Returns an organization's billing usage for a month as cost-annotated line items grouped into time windows. Finalized windows are returned through the end of yesterday at daily granularity, or the last completed hour at hourly granularity (UTC).
+        Returns billing usage for the project associated with the authentication token. Finalized usage is grouped into line items through the end of yesterday at daily granularity or the last completed hour at hourly granularity (UTC).
       operationId: getBillingUsage
       parameters:
         - in: query
@@ -13031,8 +13056,7 @@ paths:
         - in: query
           name: organization_id
           schema:
-            description: Organization to report on. Usage is always reported for the organization that owns the API key, so this is optional; supplying an ID that is not that organization returns 403.
-            minLength: 1
+            deprecated: true
             type: string
         - in: query
           name: granularity
@@ -13080,7 +13104,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorData"
-          description: Forbidden — organization_id does not match the organization that owns the API key
+          description: Forbidden — the caller is not permitted to perform this request
         "404":
           content:
             application/json:
@@ -13093,6 +13117,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
           description: Internal server error
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+          description: Service unavailable
       summary: Get billing usage
       tags:
         - Billing
@@ -16581,12 +16611,30 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorData"
           description: Unauthorized
+        "402":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+          description: The account balance is below its negative balance limit, so uploads are refused.
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+          description: The account is blocked and cannot upload files.
         "500":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorData"
           description: Internal Server Error
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+          description: Account standing could not be verified, so the upload was refused. Retry later.
       summary: Upload a file
       tags:
         - Files
@@ -21529,6 +21577,13 @@ paths:
           name: after
           schema:
             description: Cursor from a previous list response.
+            type: string
+        - in: query
+          name: channel
+          schema:
+            description: Release channel to list. `CONFIG_CHANNEL_STABLE` lists each Model Garden profile's pinned revision, plus the newest certified revision of configs the Garden never pins; the first page carries every pinned row on top of `limit`, so later pages may run short. When omitted, lists the newest certified revision of each config.
+            enum:
+              - CONFIG_CHANNEL_STABLE
             type: string
       responses:
         "200":
