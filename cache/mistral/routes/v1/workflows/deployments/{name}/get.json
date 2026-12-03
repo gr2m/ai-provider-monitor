@@ -501,7 +501,8 @@
             "title": "Archive Id"
           },
           "backend_spec": {
-            "description": "Backend-specific configuration. 'mistral_cloud' is Mistral Cloud; 'kubernetes' is a deployment that already runs on Kubernetes.",
+            "deprecated": true,
+            "description": "Deprecated: read 'build_directory', 'dockerfile_path' and 'secrets' on the spec instead. Always 'mistral_cloud'.",
             "discriminator": {
               "mapping": {
                 "koyeb": "#/components/schemas/DeploymentMistralCloudBackendSpec",
@@ -520,6 +521,18 @@
             ],
             "title": "Backend Spec"
           },
+          "build_directory": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Docker build context, as a path in the repo. Defaults to the repo root.",
+            "title": "Build Directory"
+          },
           "commit": {
             "anyOf": [
               {
@@ -530,8 +543,21 @@
               }
             ]
           },
+          "dockerfile_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Path to the Dockerfile, relative to 'build_directory'. Defaults to 'Dockerfile'.",
+            "title": "Dockerfile Path"
+          },
           "github_url": {
-            "description": "GitHub repository the worker builds from. Empty for a worker built from an archive.",
+            "deprecated": true,
+            "description": "Deprecated: read 'repository_url'. The GitHub repository the worker builds from, empty for any other source.",
             "title": "Github Url",
             "type": "string"
           },
@@ -582,6 +608,21 @@
               }
             ],
             "title": "Revision"
+          },
+          "secrets": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DeploymentSecretBinding"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Secrets to bind to the worker, as 'secret:workspace:&lt;NAME&gt;' references. Each is available during build and run: as a Dockerfile build arg (declare a matching 'ARG') and as an env var. On update, the field carries the complete set: send the full list to rebind, an empty list to unbind all, omit it to leave the bindings unchanged.",
+            "title": "Secrets"
           },
           "type": {
             "default": "workflows_worker",
@@ -703,7 +744,8 @@
       },
       "DeploymentMistralCloudBackendSpec": {
         "additionalProperties": false,
-        "description": "Worker configuration for the Mistral Cloud backend.",
+        "deprecated": true,
+        "description": "Deprecated nested form of the spec's 'build_directory', 'dockerfile_path' and 'secrets'.",
         "properties": {
           "build_directory": {
             "anyOf": [
@@ -759,7 +801,8 @@
       },
       "DeploymentK8sBackendSpec": {
         "additionalProperties": false,
-        "description": "Worker configuration for the Kubernetes backend.",
+        "deprecated": true,
+        "description": "Deprecated: no managed deployment runs on Kubernetes any more, and abraxas never returns this arm.",
         "properties": {
           "entrypoint": {
             "anyOf": [
@@ -840,6 +883,27 @@
         "title": "GitCommitMetadata",
         "type": "object"
       },
+      "DeploymentSecretBinding": {
+        "description": "Binds one env var to one platform secret; the value is resolved at boot, never stored.",
+        "properties": {
+          "env_var_name": {
+            "description": "Environment variable the worker process reads; the secret's name lives in 'reference'.",
+            "title": "Env Var Name",
+            "type": "string"
+          },
+          "reference": {
+            "description": "Secret reference as 'secret:workspace:&lt;NAME&gt;'. Resolved at boot by the runtime-init container; the value never reaches the control plane.",
+            "title": "Reference",
+            "type": "string"
+          }
+        },
+        "required": [
+          "env_var_name",
+          "reference"
+        ],
+        "title": "DeploymentSecretBinding",
+        "type": "object"
+      },
       "DeploymentBuildState": {
         "properties": {
           "commit_sha": {
@@ -912,27 +976,6 @@
           }
         },
         "title": "DeploymentBuildState",
-        "type": "object"
-      },
-      "DeploymentSecretBinding": {
-        "description": "Binds one env var to one platform secret; the value is resolved at boot, never stored.",
-        "properties": {
-          "env_var_name": {
-            "description": "Environment variable the worker process reads; the secret's name lives in 'reference'.",
-            "title": "Env Var Name",
-            "type": "string"
-          },
-          "reference": {
-            "description": "Secret reference as 'secret:workspace:&lt;NAME&gt;'. Resolved at boot by the runtime-init container; the value never reaches the control plane.",
-            "title": "Reference",
-            "type": "string"
-          }
-        },
-        "required": [
-          "env_var_name",
-          "reference"
-        ],
-        "title": "DeploymentSecretBinding",
         "type": "object"
       },
       "GitCommitAuthor": {
