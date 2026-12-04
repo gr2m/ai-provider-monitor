@@ -10826,6 +10826,872 @@ components:
         - type
       title: Text
       type: object
+    ResponsesCreateRequest:
+      properties:
+        frequency_penalty:
+          description: Penalty applied to tokens based on their existing frequency in the generated text.
+          format: float
+          maximum: 2
+          minimum: -2
+          nullable: true
+          type: number
+        include:
+          description: Additional fields to include in the response output. Passing `reasoning.encrypted_content` returns a base64-encoded copy of the reasoning text on `reasoning` items for stateless multi-turn replay (not encrypted).
+          items:
+            enum:
+              - reasoning.encrypted_content
+            type: string
+          type: array
+        input:
+          description: A prompt string or an array of input items representing the full conversation history. Because requests are stateless, include prior user messages, model `output` items, and any tool outputs on each follow-up request.
+          example: Explain what a mixture-of-experts model is in two sentences.
+          oneOf:
+            - type: string
+            - items:
+                $ref: "#/components/schemas/ResponsesInputItem"
+              type: array
+        instructions:
+          description: System-level instructions inserted before the conversation `input`.
+          example: Answer concisely.
+          nullable: true
+          type: string
+        max_output_tokens:
+          description: Upper bound on the number of generated tokens, including reasoning tokens.
+          example: 1024
+          minimum: 1
+          nullable: true
+          type: integer
+        metadata:
+          additionalProperties:
+            type: string
+          description: Up to 16 string key-value pairs echoed back on the response object.
+          maxProperties: 16
+          nullable: true
+          type: object
+        model:
+          description: Model ID to run inference against (for example `zai-org/GLM-5.3`, `zai-org/GLM-5.3-Flash`, `zai-org/GLM-5.2`, or `deepseek-ai/DeepSeek-V4.1-Flash-1017`), or a dedicated endpoint name when calling `https://api-inference.together.ai/v1/responses`.
+          example: zai-org/GLM-5.3
+          type: string
+        parallel_tool_calls:
+          default: true
+          description: Whether the model may emit multiple tool calls in a single response turn.
+          type: boolean
+        presence_penalty:
+          description: Penalty applied to tokens that have already appeared in the generated text.
+          format: float
+          maximum: 2
+          minimum: -2
+          nullable: true
+          type: number
+        prompt_cache_key:
+          description: Stable routing key (such as a conversation or session ID) used to route related requests together and improve automatic prefix cache hit rates.
+          nullable: true
+          type: string
+        reasoning:
+          $ref: "#/components/schemas/ResponsesReasoningConfig"
+        store:
+          default: false
+          description: Accepted for OpenAI SDK compatibility. Together serves Responses statelessly and does not persist responses even when `store` is `true`.
+          type: boolean
+        stream:
+          default: false
+          description: When `true`, streams Server-Sent Events (`text/event-stream`) as output items are generated instead of returning a single JSON response.
+          type: boolean
+        temperature:
+          description: Sampling temperature between 0 and 2. Higher values increase randomness.
+          example: 1
+          format: float
+          maximum: 2
+          minimum: 0
+          nullable: true
+          type: number
+        text:
+          $ref: "#/components/schemas/ResponsesTextConfig"
+        tool_choice:
+          $ref: "#/components/schemas/ResponsesToolChoice"
+        tools:
+          description: Client-executed tools the model may call. Hosted server-side tools (such as `file_search`, `code_interpreter`, `image_generation`, `computer_use_preview`, and remote `mcp` URLs) are not supported.
+          items:
+            $ref: "#/components/schemas/ResponsesTool"
+          type: array
+        top_logprobs:
+          description: Number of most likely tokens to return log probabilities for at each position.
+          maximum: 20
+          minimum: 0
+          nullable: true
+          type: integer
+        top_p:
+          description: Nucleus sampling threshold between 0 and 1.
+          example: 1
+          format: float
+          maximum: 1
+          minimum: 0
+          nullable: true
+          type: number
+        truncation:
+          default: disabled
+          description: Context truncation strategy when input approaches the model context window.
+          enum:
+            - disabled
+            - auto
+          type: string
+      required:
+        - model
+        - input
+      type: object
+    ResponsesCustomTool:
+      properties:
+        description:
+          description: Description of the custom tool.
+          type: string
+        format:
+          description: Optional output format constraint for the freeform tool input (`text` or a `grammar` definition).
+          oneOf:
+            - properties:
+                type:
+                  enum:
+                    - text
+                  type: string
+              required:
+                - type
+              type: object
+            - properties:
+                definition:
+                  type: string
+                syntax:
+                  enum:
+                    - lark
+                    - regex
+                  type: string
+                type:
+                  enum:
+                    - grammar
+                  type: string
+              required:
+                - type
+                - syntax
+                - definition
+              type: object
+        name:
+          description: Custom freeform tool name (for example `apply_patch`).
+          type: string
+        type:
+          enum:
+            - custom
+          type: string
+      required:
+        - type
+        - name
+      type: object
+    ResponsesCustomToolCall:
+      properties:
+        call_id:
+          description: Call identifier to match with the corresponding `custom_tool_call_output` item.
+          type: string
+        id:
+          type: string
+        input:
+          description: Raw freeform input string generated for the custom tool.
+          type: string
+        name:
+          description: Name of the custom tool to invoke.
+          type: string
+        status:
+          enum:
+            - in_progress
+            - completed
+            - incomplete
+          type: string
+        type:
+          enum:
+            - custom_tool_call
+          type: string
+      required:
+        - type
+        - call_id
+        - name
+        - input
+      type: object
+    ResponsesCustomToolCallOutput:
+      properties:
+        call_id:
+          description: Identifier matching the prior `custom_tool_call.call_id`.
+          type: string
+        output:
+          description: Result of executing the custom tool.
+          type: string
+        type:
+          enum:
+            - custom_tool_call_output
+          type: string
+      required:
+        - type
+        - call_id
+        - output
+      type: object
+    ResponsesFunctionCall:
+      properties:
+        arguments:
+          description: JSON-encoded string of function arguments.
+          type: string
+        call_id:
+          description: Call identifier to match with the corresponding `function_call_output` item.
+          type: string
+        id:
+          type: string
+        name:
+          description: Name of the function to invoke.
+          type: string
+        namespace:
+          description: Namespace of the tool when declared inside a `namespace` tool group.
+          nullable: true
+          type: string
+        status:
+          enum:
+            - in_progress
+            - completed
+            - incomplete
+          type: string
+        type:
+          enum:
+            - function_call
+          type: string
+      required:
+        - type
+        - call_id
+        - name
+        - arguments
+      type: object
+    ResponsesFunctionCallOutput:
+      properties:
+        call_id:
+          description: Identifier matching the prior `function_call.call_id`.
+          type: string
+        output:
+          description: Result of executing the function, as a string or array of text/image content parts.
+          oneOf:
+            - type: string
+            - items:
+                $ref: "#/components/schemas/ResponsesInputContentPart"
+              type: array
+        type:
+          enum:
+            - function_call_output
+          type: string
+      required:
+        - type
+        - call_id
+        - output
+      type: object
+    ResponsesFunctionTool:
+      properties:
+        description:
+          description: Description of what the function does and when to call it.
+          type: string
+        name:
+          description: Function name the model will call.
+          type: string
+        parameters:
+          additionalProperties: true
+          description: JSON Schema object describing the function arguments.
+          type: object
+        strict:
+          description: Whether to enforce strict JSON Schema adherence on generated arguments.
+          nullable: true
+          type: boolean
+        type:
+          enum:
+            - function
+          type: string
+      required:
+        - type
+        - name
+      type: object
+    ResponsesInputContentPart:
+      description: A text or image part inside a message or tool output.
+      oneOf:
+        - properties:
+            text:
+              description: Text content of the message part.
+              type: string
+            type:
+              enum:
+                - input_text
+                - output_text
+              type: string
+          required:
+            - type
+            - text
+          type: object
+        - properties:
+            detail:
+              description: Optional image detail hint.
+              enum:
+                - auto
+                - low
+                - high
+              type: string
+            image_url:
+              description: HTTPS URL or base64 data URI of the image (supported on multimodal models such as `zai-org/GLM-5.3-Flash` and `deepseek-ai/DeepSeek-V4.1-Flash-1017`).
+              type: string
+            type:
+              enum:
+                - input_image
+              type: string
+          required:
+            - type
+            - image_url
+          type: object
+    ResponsesInputItem:
+      description: An item in the conversation history passed to `input`.
+      oneOf:
+        - $ref: "#/components/schemas/ResponsesInputMessage"
+        - $ref: "#/components/schemas/ResponsesReasoningItem"
+        - $ref: "#/components/schemas/ResponsesFunctionCall"
+        - $ref: "#/components/schemas/ResponsesFunctionCallOutput"
+        - $ref: "#/components/schemas/ResponsesCustomToolCall"
+        - $ref: "#/components/schemas/ResponsesCustomToolCallOutput"
+        - $ref: "#/components/schemas/ResponsesToolSearchCall"
+        - $ref: "#/components/schemas/ResponsesToolSearchOutput"
+    ResponsesInputMessage:
+      properties:
+        content:
+          description: Message text or an array of structured content parts.
+          oneOf:
+            - type: string
+            - items:
+                $ref: "#/components/schemas/ResponsesInputContentPart"
+              type: array
+        role:
+          description: Message role.
+          enum:
+            - user
+            - assistant
+            - system
+            - developer
+          type: string
+        type:
+          description: Optional item type discriminator (`message`).
+          enum:
+            - message
+          type: string
+      required:
+        - role
+        - content
+      type: object
+    ResponsesNamespaceTool:
+      description: Groups related function tools under a shared namespace (such as an MCP server name). Function calls preserve the `namespace` field on the emitted `function_call` item.
+      properties:
+        description:
+          description: Optional description of the tool namespace.
+          type: string
+        name:
+          description: Namespace identifier.
+          type: string
+        tools:
+          items:
+            $ref: "#/components/schemas/ResponsesFunctionTool"
+          type: array
+        type:
+          enum:
+            - namespace
+          type: string
+      required:
+        - type
+        - name
+        - tools
+      type: object
+    ResponsesObject:
+      properties:
+        background:
+          description: Always `false` on Together; background execution is not supported.
+          type: boolean
+        completed_at:
+          description: Unix timestamp (in seconds) when the response completed.
+          nullable: true
+          type: integer
+        created_at:
+          description: Unix timestamp (in seconds) when the response was created.
+          type: integer
+        error:
+          description: Error object populated when `status` is `failed`.
+          nullable: true
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+          type: object
+        frequency_penalty:
+          format: float
+          nullable: true
+          type: number
+        id:
+          description: Unique identifier for the response.
+          example: resp_01a24252-8fc2-7322-9779-7a1a0d217dcb
+          type: string
+        incomplete_details:
+          description: Details explaining why a response ended with `status` set to `incomplete` (for example `max_output_tokens`).
+          nullable: true
+          properties:
+            reason:
+              type: string
+          type: object
+        instructions:
+          description: System instructions echoed from the request, if provided.
+          nullable: true
+          type: string
+        max_output_tokens:
+          description: Maximum output token limit echoed from the request.
+          nullable: true
+          type: integer
+        metadata:
+          additionalProperties:
+            type: string
+          nullable: true
+          type: object
+        model:
+          description: Model ID that generated the response.
+          type: string
+        object:
+          const: response
+          description: Object type, always `response`.
+          type: string
+        output:
+          description: Ordered list of output items generated by the model (reasoning, messages, and tool calls).
+          items:
+            $ref: "#/components/schemas/ResponsesOutputItem"
+          type: array
+        parallel_tool_calls:
+          description: Whether parallel tool calls were enabled.
+          type: boolean
+        presence_penalty:
+          format: float
+          nullable: true
+          type: number
+        prompt_cache_key:
+          nullable: true
+          type: string
+        reasoning:
+          $ref: "#/components/schemas/ResponsesReasoningConfig"
+        service_tier:
+          nullable: true
+          type: string
+        status:
+          description: Terminal or in-progress status of the response.
+          enum:
+            - completed
+            - incomplete
+            - failed
+            - in_progress
+            - queued
+            - cancelled
+          type: string
+        store:
+          description: Always stateless on Together; responses are not stored server-side.
+          type: boolean
+        temperature:
+          format: float
+          nullable: true
+          type: number
+        text:
+          $ref: "#/components/schemas/ResponsesTextConfig"
+        tool_choice:
+          $ref: "#/components/schemas/ResponsesToolChoice"
+        tools:
+          items:
+            $ref: "#/components/schemas/ResponsesTool"
+          type: array
+        top_logprobs:
+          nullable: true
+          type: integer
+        top_p:
+          format: float
+          nullable: true
+          type: number
+        truncation:
+          nullable: true
+          type: string
+        usage:
+          $ref: "#/components/schemas/ResponsesUsage"
+      required:
+        - id
+        - object
+        - created_at
+        - status
+        - model
+        - output
+      type: object
+    ResponsesOutputItem:
+      description: An output item generated by the model.
+      oneOf:
+        - $ref: "#/components/schemas/ResponsesOutputMessage"
+        - $ref: "#/components/schemas/ResponsesReasoningItem"
+        - $ref: "#/components/schemas/ResponsesFunctionCall"
+        - $ref: "#/components/schemas/ResponsesCustomToolCall"
+        - $ref: "#/components/schemas/ResponsesToolSearchCall"
+    ResponsesOutputMessage:
+      properties:
+        content:
+          items:
+            $ref: "#/components/schemas/ResponsesOutputText"
+          type: array
+        id:
+          type: string
+        role:
+          enum:
+            - assistant
+          type: string
+        status:
+          enum:
+            - in_progress
+            - completed
+            - incomplete
+          type: string
+        type:
+          enum:
+            - message
+          type: string
+      required:
+        - type
+        - id
+        - role
+        - content
+      type: object
+    ResponsesOutputText:
+      properties:
+        annotations:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+        text:
+          description: Generated text content.
+          type: string
+        type:
+          enum:
+            - output_text
+          type: string
+      required:
+        - type
+        - text
+      type: object
+    ResponsesReasoningConfig:
+      description: Reasoning configuration for reasoning-capable models. Exact effort behavior depends on the selected model's chat template.
+      properties:
+        effort:
+          description: Controls how much reasoning effort the model applies.
+          enum:
+            - none
+            - minimal
+            - low
+            - medium
+            - high
+            - xhigh
+            - max
+          nullable: true
+          type: string
+        summary:
+          description: Accepted for OpenAI SDK compatibility. Together returns full reasoning text in `reasoning.content` and leaves `reasoning.summary` empty.
+          enum:
+            - auto
+            - concise
+            - detailed
+          nullable: true
+          type: string
+      type: object
+    ResponsesReasoningItem:
+      properties:
+        content:
+          description: Full reasoning text parts emitted by reasoning-capable models.
+          items:
+            properties:
+              text:
+                type: string
+              type:
+                enum:
+                  - reasoning_text
+                type: string
+            required:
+              - type
+              - text
+            type: object
+          type: array
+        encrypted_content:
+          description: Base64-encoded copy of the reasoning text returned when `include` contains `reasoning.encrypted_content`. Can be replayed on subsequent turns in stateless conversations.
+          nullable: true
+          type: string
+        id:
+          type: string
+        status:
+          enum:
+            - in_progress
+            - completed
+            - incomplete
+          type: string
+        summary:
+          description: Reasoning summary parts (always empty on Together).
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+        type:
+          enum:
+            - reasoning
+          type: string
+      required:
+        - type
+        - id
+      type: object
+    ResponsesStreamEvent:
+      description: |
+        Server-Sent Event emitted when `stream` is `true`. Streams start with `response.created` and `response.in_progress`, emit item and delta events (`response.output_item.added`, `response.content_part.added`, `response.output_text.delta`, `response.reasoning_text.delta`, `response.function_call_arguments.delta`, `response.output_text.done`, `response.reasoning_text.done`, `response.function_call_arguments.done`, `response.content_part.done`, `response.output_item.done`), and end with a terminal event (`response.completed`, `response.incomplete`, `response.failed`, or `error`).
+      properties:
+        arguments:
+          description: Final JSON-encoded arguments string for `function_call_arguments.done` events.
+          type: string
+        content_index:
+          description: Index of the content part within the output item.
+          type: integer
+        delta:
+          description: Incremental text, reasoning text, or function-call argument chunk.
+          type: string
+        item:
+          $ref: "#/components/schemas/ResponsesOutputItem"
+        item_id:
+          description: Identifier of the output item this event applies to.
+          type: string
+        output_index:
+          description: Index of the output item in `response.output`.
+          type: integer
+        part:
+          additionalProperties: true
+          description: Content part object for `content_part.added` and `content_part.done` events.
+          type: object
+        response:
+          $ref: "#/components/schemas/ResponsesObject"
+        sequence_number:
+          description: Monotonically increasing sequence number for events in the stream.
+          type: integer
+        text:
+          description: Final text for `output_text.done` or `reasoning_text.done` events.
+          type: string
+        type:
+          description: Streaming event type.
+          enum:
+            - response.created
+            - response.in_progress
+            - response.completed
+            - response.incomplete
+            - response.failed
+            - response.output_item.added
+            - response.output_item.done
+            - response.content_part.added
+            - response.content_part.done
+            - response.output_text.delta
+            - response.output_text.done
+            - response.reasoning_text.delta
+            - response.reasoning_text.done
+            - response.function_call_arguments.delta
+            - response.function_call_arguments.done
+            - error
+          type: string
+      required:
+        - type
+      type: object
+    ResponsesTextConfig:
+      description: Controls the format and verbosity of generated text output.
+      properties:
+        format:
+          oneOf:
+            - properties:
+                type:
+                  enum:
+                    - text
+                  type: string
+              required:
+                - type
+              type: object
+            - properties:
+                type:
+                  enum:
+                    - json_object
+                  type: string
+              required:
+                - type
+              type: object
+            - properties:
+                description:
+                  description: Optional description of the expected output schema.
+                  type: string
+                name:
+                  description: Name identifying the JSON schema.
+                  type: string
+                schema:
+                  additionalProperties: true
+                  description: JSON Schema constraining the model output.
+                  type: object
+                strict:
+                  description: Whether to enforce strict schema conformance.
+                  type: boolean
+                type:
+                  enum:
+                    - json_schema
+                  type: string
+              required:
+                - type
+                - name
+                - schema
+              type: object
+        verbosity:
+          description: Optional output verbosity hint.
+          enum:
+            - low
+            - medium
+            - high
+          type: string
+      type: object
+    ResponsesTool:
+      description: A tool definition available to the model.
+      oneOf:
+        - $ref: "#/components/schemas/ResponsesFunctionTool"
+        - $ref: "#/components/schemas/ResponsesCustomTool"
+        - $ref: "#/components/schemas/ResponsesToolSearchTool"
+        - $ref: "#/components/schemas/ResponsesNamespaceTool"
+    ResponsesToolChoice:
+      description: Controls whether and which tool the model calls (`auto`, `required`, `none`, or a specific named function).
+      oneOf:
+        - enum:
+            - auto
+            - required
+            - none
+          type: string
+        - properties:
+            name:
+              description: Name of the function tool the model must call.
+              type: string
+            type:
+              enum:
+                - function
+              type: string
+          required:
+            - type
+            - name
+          type: object
+    ResponsesToolSearchCall:
+      properties:
+        arguments:
+          additionalProperties: true
+          description: Search query arguments generated by the model.
+          type: object
+        call_id:
+          description: Call identifier to match with the corresponding `tool_search_output` item.
+          type: string
+        execution:
+          enum:
+            - client
+          type: string
+        id:
+          type: string
+        status:
+          enum:
+            - in_progress
+            - completed
+            - incomplete
+          type: string
+        type:
+          enum:
+            - tool_search_call
+          type: string
+      required:
+        - type
+        - call_id
+      type: object
+    ResponsesToolSearchOutput:
+      properties:
+        call_id:
+          description: Identifier matching the prior `tool_search_call.call_id`.
+          type: string
+        execution:
+          enum:
+            - client
+          type: string
+        status:
+          enum:
+            - completed
+            - incomplete
+          type: string
+        tools:
+          description: Matching tool definitions discovered by the client to load for the next turn.
+          items:
+            oneOf:
+              - $ref: "#/components/schemas/ResponsesFunctionTool"
+              - $ref: "#/components/schemas/ResponsesNamespaceTool"
+          type: array
+        type:
+          enum:
+            - tool_search_output
+          type: string
+      required:
+        - type
+        - call_id
+        - tools
+      type: object
+    ResponsesToolSearchTool:
+      description: Declares a client-executed deferred tool discovery tool. When the model emits a `tool_search_call`, the client resolves matching schemas locally and returns them in a `tool_search_output` item on the next turn.
+      properties:
+        description:
+          description: Optional description of the client search tool.
+          type: string
+        execution:
+          default: client
+          description: Must be `client`; server-hosted tool search is not supported.
+          enum:
+            - client
+          type: string
+        parameters:
+          additionalProperties: true
+          description: Optional JSON Schema for the search query arguments.
+          type: object
+        type:
+          enum:
+            - tool_search
+          type: string
+      required:
+        - type
+      type: object
+    ResponsesUsage:
+      nullable: true
+      properties:
+        input_tokens:
+          description: Total input tokens processed, including cached tokens.
+          type: integer
+        input_tokens_details:
+          properties:
+            cache_write_tokens:
+              description: Input tokens written to the prefix cache.
+              type: integer
+            cached_tokens:
+              description: Input tokens served from Together's automatic prefix cache.
+              type: integer
+          type: object
+        output_tokens:
+          description: Total generated tokens, including reasoning tokens.
+          type: integer
+        output_tokens_details:
+          properties:
+            reasoning_tokens:
+              description: Reasoning tokens included in `output_tokens`.
+              type: integer
+          type: object
+        total_tokens:
+          description: Sum of `input_tokens` and `output_tokens`.
+          type: integer
+      required:
+        - input_tokens
+        - output_tokens
+        - total_tokens
+      type: object
     RevisionDetailResponse:
       description: Deployment configuration captured for one retained revision.
       properties:
@@ -19402,6 +20268,131 @@ paths:
                       "text": "The wild Bactrian camel (Camelus ferus) is an endangered species of camel endemic to Northwest China and southwestern Mongolia."
                     }]
                  }'
+  /v1/responses:
+    post:
+      deprecated: false
+      description: |
+        Create a model response using the OpenAI Responses API format, supporting streaming, function calling, custom tools, client-side `tool_search`, structured outputs, and reasoning.
+
+        Requests are **stateless**: Together does not persist responses or conversation state, so pass the full conversation history in `input` on every turn.
+
+        For dedicated model inference, send requests to `https://api-inference.together.ai/v1/responses` with your endpoint string as `model`.
+      operationId: responses
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResponsesCreateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResponsesObject"
+            text/event-stream:
+              schema:
+                $ref: "#/components/schemas/ResponsesStreamEvent"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+          description: BadRequest
+        "401":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+          description: Unauthorized
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+          description: NotFound
+        "429":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+          description: RateLimit
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+          description: Overloaded
+        "504":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorData"
+          description: Timeout
+      summary: Create response
+      tags:
+        - Responses
+      x-codeSamples:
+        - label: cURL
+          lang: Shell
+          source: |
+            curl -X POST "https://api.together.ai/v1/responses" \
+                 -H "Authorization: Bearer $TOGETHER_API_KEY" \
+                 -H "Content-Type: application/json" \
+                 -d '{
+                   "model": "zai-org/GLM-5.3",
+                   "input": "Explain what a mixture-of-experts model is in two sentences."
+                 }'
+        - label: OpenAI SDK (Python)
+          lang: Python
+          source: |
+            import os
+            import openai
+
+            client = openai.OpenAI(
+                api_key=os.environ["TOGETHER_API_KEY"],
+                base_url="https://api.together.ai/v1",
+            )
+
+            response = client.responses.create(
+                model="zai-org/GLM-5.3",
+                input="Explain what a mixture-of-experts model is in two sentences.",
+            )
+
+            print(response.output_text)
+        - label: OpenAI SDK (TypeScript)
+          lang: TypeScript
+          source: |
+            import OpenAI from "openai";
+
+            const client = new OpenAI({
+              apiKey: process.env.TOGETHER_API_KEY,
+              baseURL: "https://api.together.ai/v1",
+            });
+
+            const response = await client.responses.create({
+              model: "zai-org/GLM-5.3",
+              input: "Explain what a mixture-of-experts model is in two sentences.",
+            });
+
+            console.log(response.output_text);
+        - label: OpenAI SDK (JavaScript)
+          lang: JavaScript
+          source: |
+            import OpenAI from "openai";
+
+            const client = new OpenAI({
+              apiKey: process.env.TOGETHER_API_KEY,
+              baseURL: "https://api.together.ai/v1",
+            });
+
+            const response = await client.responses.create({
+              model: "zai-org/GLM-5.3",
+              input: "Explain what a mixture-of-experts model is in two sentences.",
+            });
+
+            console.log(response.output_text);
   /v1/rl/checkpoints:
     get:
       description: Lists training and inference checkpoints owned by the caller, newest first. Filter by type, session, or base model, for example to recover a checkpoint ID for resume.
