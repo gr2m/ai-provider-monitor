@@ -2358,6 +2358,18 @@
           "office_metrics": {
             "$ref": "#/components/schemas/AnalyticsSkillOfficeMetrics"
           },
+          "plugin_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ID of the plugin recorded as having delivered the skill (for example `plugin_01JyHfbRkZvD1gW7oTqXc3Ne`): the `id` that the Plugins API (`/v1/organizations/plugins`) returns for that plugin, so that a skill's usage can be matched to its plugin. The value is the same on every `group_by[]` and `filter[]` cut of the skill. In date-range rollup mode (`starting_date`/`ending_date`) it is the one ID recorded in the range, or null if more than one was. Null when `skill_name` is a name rather than an opaque skill id, when no plugin is recorded as having delivered the skill, for skills from plugins that Anthropic publishes, and when plugin IDs are not enabled for this organization. One skill's usage can be split between a row keyed by its id and a row keyed by its name, so a sum by `plugin_id` can under-count a plugin's use. The plugin may since have been deleted, so a lookup of the ID can return 404. This is not the `plugin_id` of `/v1/organizations/analytics/plugins`, which is a `name@marketplace` identifier.",
+            "title": "Plugin Id"
+          },
           "product": {
             "anyOf": [
               {
@@ -2448,6 +2460,7 @@
           "estimated_overage_spend",
           "invocation_count",
           "office_metrics",
+          "plugin_id",
           "share_status",
           "skill_display_name",
           "skill_name"
@@ -2930,6 +2943,7 @@
               "ce-claude-code-managed-settings-2026-10-06",
               "efs-2026-10-01",
               "google-managed-data-controls-2026-09-01",
+              "platform-efs-attestation-2026-11-05",
               "user-profiles-billing-2026-10-01"
             ],
             "type": "string",
@@ -8399,6 +8413,18 @@
           "office_metrics": {
             "$ref": "#/components/schemas/BetaAnalyticsSkillOfficeMetrics"
           },
+          "plugin_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ID of the plugin recorded as having delivered the skill (for example `plugin_01JyHfbRkZvD1gW7oTqXc3Ne`): the `id` that the Plugins API (`/v1/organizations/plugins`) returns for that plugin, so that a skill's usage can be matched to its plugin. The value is the same on every `group_by[]` and `filter[]` cut of the skill. In date-range rollup mode (`starting_date`/`ending_date`) it is the one ID recorded in the range, or null if more than one was. Null when `skill_name` is a name rather than an opaque skill id, when no plugin is recorded as having delivered the skill, for skills from plugins that Anthropic publishes, and when plugin IDs are not enabled for this organization. One skill's usage can be split between a row keyed by its id and a row keyed by its name, so a sum by `plugin_id` can under-count a plugin's use. The plugin may since have been deleted, so a lookup of the ID can return 404. This is not the `plugin_id` of `/v1/organizations/analytics/plugins`, which is a `name@marketplace` identifier.",
+            "title": "Plugin Id"
+          },
           "product": {
             "anyOf": [
               {
@@ -8489,6 +8515,7 @@
           "estimated_overage_spend",
           "invocation_count",
           "office_metrics",
+          "plugin_id",
           "share_status",
           "skill_display_name",
           "skill_name"
@@ -9796,7 +9823,6 @@
         "type": "object"
       },
       "BetaApiKeyScopeMissingErrorDetails": {
-        "additionalProperties": false,
         "description": "The API key lacks the scope the request needs: `read:claude_tag` for a read, `write:claude_tag` for a change.",
         "properties": {
           "error_code": {
@@ -10110,16 +10136,14 @@
         }
       },
       "BetaAuthorizationCheckUnavailableErrorDetails": {
-        "description": "One of the organization's approvals from Anthropic could not be read right now, so nothing was done. Retry after the `Retry-After` delay.",
+        "description": "One of the organization's approvals from Anthropic could not be read right now, so nothing was done. Retry, after the `Retry-After` delay if the response gives one.",
         "properties": {
           "error_code": {
             "const": "authorization_check_unavailable",
-            "title": "Error Code",
             "type": "string"
           }
         },
         "required": ["error_code"],
-        "title": "AuthorizationCheckUnavailableErrorDetails",
         "type": "object"
       },
       "BetaAvailableExternalStorageStatus": {
@@ -13286,7 +13310,6 @@
         "type": "object"
       },
       "BetaBundleAttachmentNotSupportedErrorDetails": {
-        "additionalProperties": false,
         "description": "The Bundle has an attachment this API does not support editing, so its instructions can be changed only in claude.ai.",
         "properties": {
           "error_code": {
@@ -13298,7 +13321,6 @@
         "type": "object"
       },
       "BetaBundleOnCallErrorDetails": {
-        "additionalProperties": false,
         "description": "This Bundle's instructions are managed in claude.ai and can't be changed through the API.",
         "properties": {
           "error_code": {
@@ -13890,7 +13912,7 @@
                 "type": "null"
               }
             ],
-            "description": "The default settings document, or `null` if none are set or the stored document is damaged and can no longer be read. To tell these apart, `updated_at` is `null` only when none are set. Replacing a damaged document fixes this.",
+            "description": "The default settings document, or `null` if none are set or the document can no longer be read. To tell these apart, `updated_at` is `null` only when none are set. An unreadable document stays `null` until it is replaced.",
             "title": "Settings"
           },
           "type": {
@@ -13931,10 +13953,10 @@
                 "type": "null"
               }
             ],
-            "description": "The whole settings document, a JSON object of Claude Code managed settings. It replaces any stored document, or `null` clears the default settings. At most 1 MiB as the server stores it, which can be larger than the request body.",
+            "description": "The whole settings document, a JSON object of Claude Code managed settings. It replaces any stored document, or `null` clears the default settings. At most 1 MiB, measured as compact JSON with non-ASCII characters written as Unicode escapes.",
             "title": "Settings",
             "x-stainless-description": {
-              "go": "The whole settings document, a JSON object of Claude Code managed settings. It replaces any stored document. At most 1 MiB as the server stores it, which can be larger than the request body.\n\nTo clear the default settings, set `Settings` to `param.NullMap[map[string]any]()`. If `Settings` is nil, the API returns a `400`. An empty map stores an empty document instead of clearing the default settings."
+              "go": "The whole settings document, a JSON object of Claude Code managed settings. It replaces any stored document. At most 1 MiB, measured as compact JSON with non-ASCII characters written as Unicode escapes.\n\nTo clear the default settings, set `Settings` to `param.NullMap[map[string]any]()`. If `Settings` is nil, the API returns a `400`. An empty map stores an empty document instead of clearing the default settings."
             }
           }
         },
@@ -13970,7 +13992,7 @@
                 "type": "null"
               }
             ],
-            "description": "The group's settings document, or `null` if the stored document is damaged and can no longer be read. Replacing it fixes this.",
+            "description": "The group's settings document, or `null` if it can no longer be read. Replacing it fixes this.",
             "title": "Settings"
           },
           "type": {
@@ -14050,7 +14072,7 @@
         "properties": {
           "settings": {
             "additionalProperties": true,
-            "description": "The whole settings document, a JSON object of Claude Code managed settings. It replaces any stored document. At most 1 MiB as the server stores it, which can be larger than the request body.",
+            "description": "The whole settings document, a JSON object of Claude Code managed settings. It replaces any stored document. At most 1 MiB, measured as compact JSON with non-ASCII characters written as Unicode escapes.",
             "title": "Settings",
             "type": "object"
           }
@@ -16840,7 +16862,6 @@
         "type": "object"
       },
       "BetaComplianceConfigurationRestrictedErrorDetails": {
-        "additionalProperties": false,
         "description": "The organization's compliance configuration does not let Claude Tag store anything new.",
         "properties": {
           "error_code": {
@@ -16852,7 +16873,7 @@
         "type": "object"
       },
       "BetaComplianceReviewActor": {
-        "description": "Who sent a message.",
+        "description": "Who a message is attributed to.",
         "discriminator": {
           "mapping": {
             "api_actor": "#/components/schemas/BetaComplianceReviewApiActor",
@@ -16876,7 +16897,7 @@
       },
       "BetaComplianceReviewApiActor": {
         "additionalProperties": false,
-        "description": "An API key.",
+        "description": "An API key, when the message is attributed to no user or service account.",
         "properties": {
           "api_key_id": {
             "description": "The ID of the API key (`apikey_...`).",
@@ -17160,7 +17181,7 @@
                 "type": "null"
               }
             ],
-            "description": "For a message, who sent it. Null when no sender was recorded. New types can appear, so accept a type that you don't know."
+            "description": "For a message, who it is attributed to. Null when no sender was recorded. New types can appear, so accept a type that you don't know."
           },
           "content_expires_at": {
             "allOf": [
@@ -17514,7 +17535,7 @@
       },
       "BetaComplianceReviewUserActor": {
         "additionalProperties": false,
-        "description": "A signed-in user.",
+        "description": "A user: the signed-in user who sent the message, the user that the sending API key is linked to, or the creator of a key in a Claude Code Workspace.",
         "properties": {
           "email_address": {
             "anyOf": [
@@ -21082,23 +21103,6 @@
             ],
             "description": "How the platform uses the API for this entity. `application` (default): the profile represents an individual end-user of the platform's product. `passthrough`: the profile identifies a company the platform resells Claude access to."
           },
-          "external_id": {
-            "anyOf": [
-              {
-                "maxLength": 255,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Platform's own identifier for this user. Not enforced unique. Maximum 255 characters. Legacy field, accepted only under the `user-profiles-2026-03-24` and `user-profiles-2026-08-18` beta headers; without one of them, send `external_user_details.reference_id`.",
-            "x-anthropic-beta-required": [
-              "user-profiles-2026-03-24",
-              "user-profiles-2026-08-18"
-            ]
-          },
           "external_user_details": {
             "allOf": [
               {
@@ -21115,15 +21119,6 @@
                 "reference_id": "user_12345"
               }
             ]
-          },
-          "external_user_onboarded_at": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/BetaTimestamp"
-              }
-            ],
-            "description": "When the entity this profile represents opened its account with the platform, in RFC 3339 format: for an `application` profile, when the end-user signed up; for a `passthrough` profile, when the company became the platform's customer. Must be a complete timestamp no more than 1 minute in the future. Optional. Legacy field, accepted only under the `user-profiles-2026-08-18` beta header; without a legacy header, send `external_user_details.onboarded_at`.",
-            "x-anthropic-beta-required": ["user-profiles-2026-08-18"]
           },
           "metadata": {
             "additionalProperties": {
@@ -21146,6 +21141,20 @@
             ],
             "description": "Optional for all profiles. Real-world name of the entity this profile represents (company or individual); for a company the platform resells Claude access to (`access_type` `passthrough`), that company's name where known. Maximum 255 characters.",
             "examples": ["Example User"]
+          },
+          "policy_attestations": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/BetaUserProfilePolicyAttestationParams"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "Policy attestations to record on the new profile, keyed by attestation key (for example `efs_edc_20261119`). Each value says how the platform established the attestation. A key sent with `null` records nothing. Keys must be attestation keys that Anthropic has published; any other key is rejected. Needs the `platform-efs-attestation-2026-11-05` beta header, and only platforms that Anthropic has approved for this can send it.",
+            "type": "object"
           }
         },
         "type": "object"
@@ -22207,6 +22216,102 @@
         "title": "EffortLevel",
         "type": "string"
       },
+      "BetaEligibilityList": {
+        "additionalProperties": false,
+        "description": "One version of an eligibility list: the organizations that Anthropic has determined meet the definition in one of its policies. Each version is complete, is one file, and never changes.",
+        "example": {
+          "created_at": "2026-11-20T17:00:00Z",
+          "file": {
+            "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "size_bytes": 5641440
+          },
+          "id": "elst_011CZkZEw1jJdr7oATSiWoB2",
+          "policy": "efs_edc_20261119",
+          "type": "eligibility_list"
+        },
+        "properties": {
+          "created_at": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BetaTimestamp"
+              }
+            ],
+            "description": "When Anthropic published this version, in RFC 3339 format.",
+            "examples": ["2026-11-20T17:00:00Z"]
+          },
+          "file": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BetaEligibilityListFile"
+              }
+            ],
+            "description": "The length and hash of this version's file, for checking a downloaded copy.",
+            "examples": [
+              {
+                "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+                "size_bytes": 5641440
+              }
+            ]
+          },
+          "id": {
+            "description": "Unique identifier for this version, prefixed `elst_`. Each version of a list has a new one.",
+            "examples": ["elst_011CZkZEw1jJdr7oATSiWoB2"],
+            "type": "string"
+          },
+          "policy": {
+            "description": "The policy attestation key that names this version's list.",
+            "examples": ["efs_edc_20261119"],
+            "type": "string"
+          },
+          "type": {
+            "const": "eligibility_list",
+            "description": "Object type. Always `eligibility_list`.",
+            "examples": ["eligibility_list"],
+            "type": "string"
+          }
+        },
+        "required": ["type", "id", "policy", "file", "created_at"],
+        "type": "object"
+      },
+      "BetaEligibilityListFile": {
+        "additionalProperties": false,
+        "description": "The length and hash of a version's file: of the file itself, not of a compressed transfer.",
+        "properties": {
+          "sha256": {
+            "description": "The SHA-256 of the file's bytes, as 64 lowercase hexadecimal characters.",
+            "type": "string"
+          },
+          "size_bytes": {
+            "description": "The file's length in bytes.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": ["size_bytes", "sha256"],
+        "type": "object"
+      },
+      "BetaEligibilityListFileRetiredErrorDetails": {
+        "description": "The version's file has been retired. List the versions again and download the newest.",
+        "properties": {
+          "error_code": {
+            "const": "eligibility_list_file_retired",
+            "type": "string"
+          }
+        },
+        "required": ["error_code"],
+        "type": "object"
+      },
+      "BetaEligibilityListNotFoundErrorDetails": {
+        "description": "No version of an eligibility list that the organization can read has this ID.",
+        "properties": {
+          "error_code": {
+            "const": "eligibility_list_not_found",
+            "type": "string"
+          }
+        },
+        "required": ["error_code"],
+        "type": "object"
+      },
       "BetaEmailDomainNotAllowedErrorDetails": {
         "description": "The organization restricts invites to an allowed list of email domains, and the list is empty or does not include the email address's domain.",
         "properties": {
@@ -22262,7 +22367,8 @@
             "examples": [
               "https://platform.claude.com/user-profiles/enrollment/M3J0bGJxZ2ppMnptbnB1"
             ],
-            "type": "string"
+            "type": "string",
+            "x-stainless-sensitive": true
           }
         },
         "required": ["url", "expires_at", "type"],
@@ -22525,7 +22631,6 @@
         "type": "object"
       },
       "BetaEnvironmentNotFoundErrorDetails": {
-        "additionalProperties": false,
         "description": "`settings.environment_id` names no Environment within the organization's reach.",
         "properties": {
           "error_code": {
@@ -27265,6 +27370,32 @@
         "title": "ListEffectiveSpendLimitsResponse",
         "type": "object"
       },
+      "BetaListEligibilityListsResponse": {
+        "additionalProperties": false,
+        "description": "A page of eligibility list versions, newest first.",
+        "properties": {
+          "data": {
+            "description": "Versions on this page.",
+            "items": {
+              "$ref": "#/components/schemas/BetaEligibilityList"
+            },
+            "type": "array"
+          },
+          "next_page": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Cursor for the next page, or `null` when there are no more results."
+          }
+        },
+        "required": ["data", "next_page"],
+        "type": "object"
+      },
       "BetaListResponse_ApiKey_": {
         "properties": {
           "data": {
@@ -27809,7 +27940,8 @@
             {
               "access_type": "application",
               "created_at": "2026-03-15T10:00:00Z",
-              "external_id": "user_12345",
+              "enforcement_actions": [],
+              "enforcement_status": "unrestricted",
               "external_user_details": {
                 "account_status": "active",
                 "country": "US",
@@ -27819,14 +27951,17 @@
                 "onboarded_at": "2024-11-02T08:15:00Z",
                 "reference_id": "user_12345"
               },
-              "external_user_onboarded_at": "2024-11-02T08:15:00Z",
               "id": "uprof_011CZkZCu8hGbp5mYRQgUmz9",
               "metadata": {},
               "name": "Example User",
-              "trust_grants": {
+              "policy_attestations": {},
+              "programs": {
                 "cyber": {
-                  "status": "active"
-                }
+                  "requirements": null,
+                  "status": "active",
+                  "tiers": {}
+                },
+                "efs": null
               },
               "type": "user_profile",
               "updated_at": "2026-03-15T10:00:00Z"
@@ -27842,7 +27977,8 @@
                 {
                   "access_type": "application",
                   "created_at": "2026-03-15T10:00:00Z",
-                  "external_id": "user_12345",
+                  "enforcement_actions": [],
+                  "enforcement_status": "unrestricted",
                   "external_user_details": {
                     "account_status": "active",
                     "country": "US",
@@ -27852,14 +27988,17 @@
                     "onboarded_at": "2024-11-02T08:15:00Z",
                     "reference_id": "user_12345"
                   },
-                  "external_user_onboarded_at": "2024-11-02T08:15:00Z",
                   "id": "uprof_011CZkZCu8hGbp5mYRQgUmz9",
                   "metadata": {},
                   "name": "Example User",
-                  "trust_grants": {
+                  "policy_attestations": {},
+                  "programs": {
                     "cyber": {
-                      "status": "active"
-                    }
+                      "requirements": null,
+                      "status": "active",
+                      "tiers": {}
+                    },
+                    "efs": null
                   },
                   "type": "user_profile",
                   "updated_at": "2026-03-15T10:00:00Z"
@@ -38141,10 +38280,7 @@
             "items": {
               "$ref": "#/components/schemas/BetaManagedAgentsAgent"
             },
-            "type": "array",
-            "x-stainless-pagination-property": {
-              "purpose": "items"
-            }
+            "type": "array"
           },
           "next_page": {
             "anyOf": [
@@ -38155,10 +38291,7 @@
                 "type": "null"
               }
             ],
-            "description": "Opaque cursor for the next page. Null when no more results.",
-            "x-stainless-pagination-property": {
-              "purpose": "next_cursor_field"
-            }
+            "description": "Opaque cursor for the next page. Null when no more results."
           }
         },
         "required": ["data"],
@@ -38173,10 +38306,7 @@
             "items": {
               "$ref": "#/components/schemas/BetaManagedAgentsAgent"
             },
-            "type": "array",
-            "x-stainless-pagination-property": {
-              "purpose": "items"
-            }
+            "type": "array"
           },
           "next_page": {
             "anyOf": [
@@ -38187,10 +38317,7 @@
                 "type": "null"
               }
             ],
-            "description": "Opaque cursor for the next page. Null when no more results.",
-            "x-stainless-pagination-property": {
-              "purpose": "next_cursor_field"
-            }
+            "description": "Opaque cursor for the next page. Null when no more results."
           }
         },
         "required": ["data"],
@@ -38205,10 +38332,7 @@
             "items": {
               "$ref": "#/components/schemas/BetaManagedAgentsBedrockAgentListItem"
             },
-            "type": "array",
-            "x-stainless-pagination-property": {
-              "purpose": "items"
-            }
+            "type": "array"
           },
           "next_page": {
             "anyOf": [
@@ -38220,10 +38344,7 @@
                 "type": "null"
               }
             ],
-            "description": "Opaque cursor for the next page. Null or omitted when there are no more results.",
-            "x-stainless-pagination-property": {
-              "purpose": "next_cursor_field"
-            }
+            "description": "Opaque cursor for the next page. Null or omitted when there are no more results."
           }
         },
         "required": ["data"],
@@ -38238,10 +38359,7 @@
             "items": {
               "$ref": "#/components/schemas/BetaManagedAgentsBedrockAgentListItem"
             },
-            "type": "array",
-            "x-stainless-pagination-property": {
-              "purpose": "items"
-            }
+            "type": "array"
           },
           "next_page": {
             "anyOf": [
@@ -38253,10 +38371,7 @@
                 "type": "null"
               }
             ],
-            "description": "Opaque cursor for the next page. Null or omitted when there are no more results.",
-            "x-stainless-pagination-property": {
-              "purpose": "next_cursor_field"
-            }
+            "description": "Opaque cursor for the next page. Null or omitted when there are no more results."
           }
         },
         "required": ["data"],
@@ -38271,10 +38386,7 @@
             "items": {
               "$ref": "#/components/schemas/BetaManagedAgentsBedrockMemoryStoreListItem"
             },
-            "type": "array",
-            "x-stainless-pagination-property": {
-              "purpose": "items"
-            }
+            "type": "array"
           },
           "next_page": {
             "anyOf": [
@@ -38286,10 +38398,7 @@
                 "type": "null"
               }
             ],
-            "description": "Opaque cursor for the next page, or `null` if there are no more results.",
-            "x-stainless-pagination-property": {
-              "purpose": "next_cursor_field"
-            }
+            "description": "Opaque cursor for the next page, or `null` if there are no more results."
           }
         },
         "required": ["data", "next_page"],
@@ -38304,10 +38413,7 @@
             "items": {
               "$ref": "#/components/schemas/BetaManagedAgentsBedrockMemoryVersion"
             },
-            "type": "array",
-            "x-stainless-pagination-property": {
-              "purpose": "items"
-            }
+            "type": "array"
           },
           "next_page": {
             "anyOf": [
@@ -38319,10 +38425,7 @@
                 "type": "null"
               }
             ],
-            "description": "Opaque cursor for the next page, or `null` if there are no more results.",
-            "x-stainless-pagination-property": {
-              "purpose": "next_cursor_field"
-            }
+            "description": "Opaque cursor for the next page, or `null` if there are no more results."
           }
         },
         "required": ["data", "next_page"],
@@ -38337,18 +38440,12 @@
             "items": {
               "$ref": "#/components/schemas/BetaManagedAgentsBedrockSessionEvent"
             },
-            "type": "array",
-            "x-stainless-pagination-property": {
-              "purpose": "items"
-            }
+            "type": "array"
           },
           "next_page": {
             "description": "Opaque cursor for the next page. Omitted when there are no more results.",
             "pattern": "^page_[A-Za-z0-9_-]+$",
-            "type": "string",
-            "x-stainless-pagination-property": {
-              "purpose": "next_cursor_field"
-            }
+            "type": "string"
           }
         },
         "required": ["data"],
@@ -38363,18 +38460,12 @@
             "items": {
               "$ref": "#/components/schemas/BetaManagedAgentsBedrockSessionEvent"
             },
-            "type": "array",
-            "x-stainless-pagination-property": {
-              "purpose": "items"
-            }
+            "type": "array"
           },
           "next_page": {
             "description": "Opaque cursor for the next page. Omitted when there are no more results.",
             "pattern": "^page_[A-Za-z0-9_-]+$",
-            "type": "string",
-            "x-stainless-pagination-property": {
-              "purpose": "next_cursor_field"
-            }
+            "type": "string"
           }
         },
         "required": ["data"],
@@ -38389,18 +38480,12 @@
             "items": {
               "$ref": "#/components/schemas/BetaManagedAgentsBedrockSessionThread"
             },
-            "type": "array",
-            "x-stainless-pagination-property": {
-              "purpose": "items"
-            }
+            "type": "array"
           },
           "next_page": {
             "description": "Opaque cursor for the next page. Omitted when there are no more results.",
             "pattern": "^page_[A-Za-z0-9_-]+$",
-            "type": "string",
-            "x-stainless-pagination-property": {
-              "purpose": "next_cursor_field"
-            }
+            "type": "string"
           }
         },
         "required": ["data"],
@@ -38415,10 +38500,7 @@
             "items": {
               "$ref": "#/components/schemas/BetaManagedAgentsBedrockSessionListItem"
             },
-            "type": "array",
-            "x-stainless-pagination-property": {
-              "purpose": "items"
-            }
+            "type": "array"
           },
           "next_page": {
             "anyOf": [
@@ -38430,10 +38512,7 @@
                 "type": "null"
               }
             ],
-            "description": "Opaque cursor for the next page. Null or omitted when there are no more results.",
-            "x-stainless-pagination-property": {
-              "purpose": "next_cursor_field"
-            }
+            "description": "Opaque cursor for the next page. Null or omitted when there are no more results."
           },
           "prev_page": {
             "anyOf": [
@@ -38527,10 +38606,7 @@
             "items": {
               "$ref": "#/components/schemas/BetaManagedAgentsDeploymentRun"
             },
-            "type": "array",
-            "x-stainless-pagination-property": {
-              "purpose": "items"
-            }
+            "type": "array"
           },
           "next_page": {
             "anyOf": [
@@ -38541,10 +38617,7 @@
                 "type": "null"
               }
             ],
-            "description": "Opaque cursor for the next page. Null when no more results.",
-            "x-stainless-pagination-property": {
-              "purpose": "next_cursor_field"
-            }
+            "description": "Opaque cursor for the next page. Null when no more results."
           }
         },
         "required": ["data"],
@@ -38650,10 +38723,7 @@
             "items": {
               "$ref": "#/components/schemas/BetaManagedAgentsDeployment"
             },
-            "type": "array",
-            "x-stainless-pagination-property": {
-              "purpose": "items"
-            }
+            "type": "array"
           },
           "next_page": {
             "anyOf": [
@@ -38665,10 +38735,7 @@
               }
             ],
             "description": "Opaque cursor for the next page. Null when no more results.",
-            "examples": ["page_MjAyNS0wNS0xNFQwMDowMDowMFo="],
-            "x-stainless-pagination-property": {
-              "purpose": "next_cursor_field"
-            }
+            "examples": ["page_MjAyNS0wNS0xNFQwMDowMDowMFo="]
           }
         },
         "required": ["data"],
@@ -38923,10 +38990,7 @@
             "items": {
               "$ref": "#/components/schemas/BetaManagedAgentsSessionEvent"
             },
-            "type": "array",
-            "x-stainless-pagination-property": {
-              "purpose": "items"
-            }
+            "type": "array"
           },
           "next_page": {
             "anyOf": [
@@ -38938,10 +39002,7 @@
               }
             ],
             "description": "Opaque cursor for the next page. Null when no more results.",
-            "examples": ["page_MjAyNS0wNS0xNFQwMDowMDowMFo="],
-            "x-stainless-pagination-property": {
-              "purpose": "next_cursor_field"
-            }
+            "examples": ["page_MjAyNS0wNS0xNFQwMDowMDowMFo="]
           }
         },
         "type": "object"
@@ -39004,10 +39065,7 @@
             "items": {
               "$ref": "#/components/schemas/BetaManagedAgentsSessionResource"
             },
-            "type": "array",
-            "x-stainless-pagination-property": {
-              "purpose": "items"
-            }
+            "type": "array"
           },
           "next_page": {
             "anyOf": [
@@ -39019,10 +39077,7 @@
               }
             ],
             "description": "Opaque cursor for the next page. Null when no more results.",
-            "examples": ["page_MjAyNS0wNS0xNFQwMDowMDowMFo="],
-            "x-stainless-pagination-property": {
-              "purpose": "next_cursor_field"
-            }
+            "examples": ["page_MjAyNS0wNS0xNFQwMDowMDowMFo="]
           }
         },
         "required": ["data"],
@@ -39090,10 +39145,7 @@
             "items": {
               "$ref": "#/components/schemas/BetaManagedAgentsSessionEvent"
             },
-            "type": "array",
-            "x-stainless-pagination-property": {
-              "purpose": "items"
-            }
+            "type": "array"
           },
           "next_page": {
             "anyOf": [
@@ -39105,10 +39157,7 @@
               }
             ],
             "description": "Opaque cursor for the next page. Null when no more results.",
-            "examples": ["page_MjAyNS0wNS0xNFQwMDowMDowMFo="],
-            "x-stainless-pagination-property": {
-              "purpose": "next_cursor_field"
-            }
+            "examples": ["page_MjAyNS0wNS0xNFQwMDowMDowMFo="]
           }
         },
         "type": "object"
@@ -39239,10 +39288,7 @@
             "items": {
               "$ref": "#/components/schemas/BetaManagedAgentsSessionThread"
             },
-            "type": "array",
-            "x-stainless-pagination-property": {
-              "purpose": "items"
-            }
+            "type": "array"
           },
           "next_page": {
             "anyOf": [
@@ -39254,10 +39300,7 @@
               }
             ],
             "description": "Opaque cursor for the next page. Null when no more results.",
-            "examples": ["page_MjAyNS0wNS0xNFQwMDowMDowMFo="],
-            "x-stainless-pagination-property": {
-              "purpose": "next_cursor_field"
-            }
+            "examples": ["page_MjAyNS0wNS0xNFQwMDowMDowMFo="]
           }
         },
         "type": "object"
@@ -39485,10 +39528,7 @@
             "items": {
               "$ref": "#/components/schemas/BetaManagedAgentsSession"
             },
-            "type": "array",
-            "x-stainless-pagination-property": {
-              "purpose": "items"
-            }
+            "type": "array"
           },
           "next_page": {
             "anyOf": [
@@ -39500,10 +39540,7 @@
               }
             ],
             "description": "Opaque cursor for the next page. Null when no more results.",
-            "examples": ["page_MjAyNS0wNS0xNFQwMDowMDowMFo="],
-            "x-stainless-pagination-property": {
-              "purpose": "next_cursor_field"
-            }
+            "examples": ["page_MjAyNS0wNS0xNFQwMDowMDowMFo="]
           },
           "prev_page": {
             "anyOf": [
@@ -53393,7 +53430,8 @@
           "url": {
             "description": "The HTTPS URL that deliveries are sent to.",
             "title": "Url",
-            "type": "string"
+            "type": "string",
+            "x-stainless-sensitive": true
           }
         },
         "required": [
@@ -53494,7 +53532,6 @@
         "type": "object"
       },
       "BetaOrganizationLevelScopedApiKeyRequiredErrorDetails": {
-        "additionalProperties": false,
         "description": "The credential is not a scoped API key that is bound at the organization level.",
         "properties": {
           "error_code": {
@@ -53805,7 +53842,8 @@
               "eyJhIjoiRVhBTVBMRSIsInQiOiJFWEFNUExFIiwicyI6IkVYQU1QTEUifQ=="
             ],
             "title": "Tunnel Token",
-            "type": "string"
+            "type": "string",
+            "x-stainless-sensitive": true
           },
           "type": {
             "const": "tunnel_token",
@@ -53913,7 +53951,8 @@
           "url": {
             "description": "The HTTPS URL that deliveries are sent to.",
             "title": "Url",
-            "type": "string"
+            "type": "string",
+            "x-stainless-sensitive": true
           }
         },
         "required": [
@@ -53984,7 +54023,8 @@
           "signing_secret": {
             "description": "The new signing secret. Deliveries are signed with it from now on, and no other response returns it.",
             "title": "Signing Secret",
-            "type": "string"
+            "type": "string",
+            "x-stainless-sensitive": true
           }
         },
         "required": ["signing_secret"],
@@ -57984,7 +58024,8 @@
                 "type": "null"
               }
             ],
-            "title": "Authorization Token"
+            "title": "Authorization Token",
+            "x-stainless-sensitive": true
           },
           "name": {
             "title": "Name",
@@ -58007,7 +58048,8 @@
           },
           "url": {
             "title": "Url",
-            "type": "string"
+            "type": "string",
+            "x-stainless-sensitive": true
           }
         },
         "required": ["name", "type", "url"],
@@ -64021,7 +64063,8 @@
               }
             ],
             "description": "Credential payload used by the environment worker to execute this work item. May be populated when polling for work; null on all other retrieval paths.",
-            "title": "Secret"
+            "title": "Secret",
+            "x-stainless-sensitive": true
           },
           "started_at": {
             "anyOf": [
@@ -64429,7 +64472,7 @@
             "type": "string"
           },
           "organization_role": {
-            "description": "Org-level role. A federation rule may only be created or retargeted to grant `org:admin` scope when this is `admin`. A rule granting `org:admin` whose target is later demoted to `developer` is rejected at token exchange. Rules granting `org:admin` are managed in the Console.",
+            "description": "Org-level role. A token with `org:admin` scope can do only what the service account's roles allow. Rules granting `org:admin` are managed in the Console.",
             "enum": ["admin", "developer"],
             "title": "Organization Role",
             "type": "string"
@@ -65069,7 +65112,6 @@
         "type": "object"
       },
       "BetaSlackChannelSetUpEnvironmentNotFoundErrorDetails": {
-        "additionalProperties": false,
         "description": "`settings.environment_id` names no Environment within the organization's reach, and the request had set the channel up by then. The channel stays set up with every setting unset.",
         "properties": {
           "error_code": {
@@ -65085,7 +65127,6 @@
         "type": "object"
       },
       "BetaSlackChannelSetUpSettingsConflictErrorDetails": {
-        "additionalProperties": false,
         "description": "The request set the channel up, and something else then changed the channel or removed it. Nothing of `settings` was stored.",
         "properties": {
           "error_code": {
@@ -65102,7 +65143,6 @@
         "type": "object"
       },
       "BetaSlackChannelSetUpSettingsRefusedErrorDetails": {
-        "additionalProperties": false,
         "description": "The request set the channel up, and `settings` was then refused. The channel stays set up with every setting unset.",
         "properties": {
           "error_code": {
@@ -65660,6 +65700,25 @@
           "project_number"
         ],
         "title": "StorageBucket",
+        "type": "object"
+      },
+      "BetaStorageCapacityReachedErrorDetails": {
+        "description": "Anthropic has no room for this External Storage at the moment. Contact your Anthropic account team.",
+        "properties": {
+          "error_code": {
+            "const": "storage_capacity_reached",
+            "title": "Error Code",
+            "type": "string"
+          },
+          "field": {
+            "description": "The request field at fault.",
+            "examples": ["inference_data_privacy.safeguards_storage"],
+            "title": "Field",
+            "type": "string"
+          }
+        },
+        "required": ["error_code", "field"],
+        "title": "StorageCapacityReachedErrorDetails",
         "type": "object"
       },
       "BetaStorageChangedConcurrentlyErrorDetails": {
@@ -66494,7 +66553,7 @@
       },
       "BetaTelemetryDestinationDeliveryHealth": {
         "additionalProperties": false,
-        "description": "The most recent delivery results that the API records for a telemetry destination.\n\nChanges to the destination's configuration or state don't reset these fields. Changes to these fields don't change `updated_at`. The values can lag behind the latest deliveries.\n\nSee the [OpenTelemetry export guide](https://platform.claude.com/docs/en/manage-claude/opentelemetry#delivery-and-health) to learn how the API delivers spans and when it disables a destination.",
+        "description": "The most recent delivery results that the API records for a telemetry destination.\n\nChanges to the destination's configuration or state don't reset these fields. Changes to these fields don't change `updated_at`. The values can lag behind the latest deliveries.\n\nSee the [OpenTelemetry export guide](https://platform.claude.com/docs/en/manage-claude/opentelemetry/api#delivery-and-health) to learn how the API delivers spans and when it disables a destination.",
         "properties": {
           "last_error": {
             "anyOf": [
@@ -66505,7 +66564,7 @@
                 "type": "null"
               }
             ],
-            "description": "A message that describes the most recent failed delivery to the destination, or `null` if no delivery has failed yet.\n\nExamples are `temporary DNS failure`, `TLS failure`, `timeout`, `connection failure`, `invalid address`, `HTTP error (status 503)`, and `redirect (status 301)`. The message is `invalid address` both for a hostname that doesn't exist and for an address that isn't publicly routable. It never contains the endpoint's response body, a header value, a network address, or TLS details.\n\n`last_error` and `last_error_at` always change together. A later successful delivery doesn't clear them. If `last_success_at` is later than `last_error_at`, a delivery has succeeded since this failure.\n\nSee the [OpenTelemetry export guide](https://platform.claude.com/docs/en/manage-claude/opentelemetry#delivery-errors) to learn the likely cause of each error."
+            "description": "A message that describes the most recent failed delivery to the destination, or `null` if no delivery has failed yet.\n\nExamples are `temporary DNS failure`, `TLS failure`, `timeout`, `connection failure`, `invalid address`, `HTTP error (status 503)`, and `redirect (status 301)`. The message is `invalid address` both for a hostname that doesn't exist and for an address that isn't publicly routable. It never contains the endpoint's response body, a header value, a network address, or TLS details.\n\n`last_error` and `last_error_at` always change together. A later successful delivery doesn't clear them. If `last_success_at` is later than `last_error_at`, a delivery has succeeded since this failure.\n\nSee the [OpenTelemetry export guide](https://platform.claude.com/docs/en/manage-claude/opentelemetry/api#delivery-errors) to learn the likely cause of each error."
           },
           "last_error_at": {
             "anyOf": [
@@ -66608,7 +66667,7 @@
         "type": "object"
       },
       "BetaTelemetryDestinationState": {
-        "description": "Whether a telemetry destination receives deliveries.\n\nA caller can set either state. The API also disables an enabled destination on its own in some cases. The `reason` of the disabled state says whether a caller or the API disabled the destination and, when the API did, why.\n\nSee the [OpenTelemetry export guide](https://platform.claude.com/docs/en/manage-claude/opentelemetry#delivery-and-health) to learn when the API disables a destination.",
+        "description": "Whether a telemetry destination receives deliveries.\n\nA caller can set either state. The API also disables an enabled destination on its own in some cases. The `reason` of the disabled state says whether a caller or the API disabled the destination and, when the API did, why.\n\nSee the [OpenTelemetry export guide](https://platform.claude.com/docs/en/manage-claude/opentelemetry/api#delivery-and-health) to learn when the API disables a destination.",
         "discriminator": {
           "mapping": {
             "disabled": "#/components/schemas/BetaTelemetryDestinationStateDisabled",
@@ -66802,7 +66861,7 @@
                 "type": "null"
               }
             ],
-            "description": "The full URL that the API posts traces to, exactly as registered, or `null` if the destination doesn't have one.\n\nWhen it is `null`, the API posts traces to `endpoint_url` with `/v1/traces` appended.",
+            "description": "The full URL that the API posts traces to, exactly as registered, or `null` if the destination doesn't have one.\n\nWhen it is `null`, the API posts traces to the destination's `endpoint_url` with `/v1/traces` appended.",
             "x-stainless-terraform-field-type": "optional"
           },
           "max_content_bytes": {
@@ -66864,7 +66923,7 @@
                 "type": "null"
               }
             ],
-            "description": "The full URL of your collector's traces endpoint, for a collector that takes traces on a path other than `/v1/traces`. The API posts traces to it exactly as given and appends nothing.\n\nThe same rules as for `endpoint_url` apply, except that any path is allowed. It must have the same scheme, host, and port as `endpoint_url`. At most 2,048 characters.\n\nOn create, `null` is the same as leaving it out. On update, `null` removes it. The API then posts traces to `endpoint_url` with `/v1/traces` appended. A change of this URL alone keeps the registered headers.",
+            "description": "The full URL of your collector's traces endpoint, for a collector that takes traces on a path other than `/v1/traces`. The API posts traces to it exactly as given and appends nothing.\n\nThe same rules as for the destination's `endpoint_url` apply, except that any path is allowed. It must have the same scheme, host, and port as the destination's `endpoint_url`. At most 2,048 characters.\n\nOn create, `null` is the same as leaving it out. On update, `null` removes it. The API then posts traces to the destination's `endpoint_url` with `/v1/traces` appended. A change of this URL alone keeps the registered headers.",
             "x-stainless-terraform-field-type": "optional"
           },
           "max_content_bytes": {
@@ -68993,23 +69052,6 @@
             ],
             "description": "If present, replaces the stored access type. Omit to leave unchanged."
           },
-          "external_id": {
-            "anyOf": [
-              {
-                "maxLength": 255,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "If present, replaces the stored external_id. Omit to leave unchanged. Maximum 255 characters. Legacy field, accepted only under the `user-profiles-2026-03-24` and `user-profiles-2026-08-18` beta headers; without one of them, send `external_user_details.reference_id`.",
-            "x-anthropic-beta-required": [
-              "user-profiles-2026-03-24",
-              "user-profiles-2026-08-18"
-            ]
-          },
           "external_user_details": {
             "allOf": [
               {
@@ -69022,15 +69064,6 @@
                 "account_status": "suspended"
               }
             ]
-          },
-          "external_user_onboarded_at": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/BetaTimestamp"
-              }
-            ],
-            "description": "If present, replaces the stored account creation time. Omit to leave unchanged; once set, the value cannot be cleared and `null` is rejected. Must be a complete RFC 3339 timestamp no more than 1 minute in the future. Legacy field, accepted only under the `user-profiles-2026-08-18` beta header; without a legacy header, send `external_user_details.onboarded_at`.",
-            "x-anthropic-beta-required": ["user-profiles-2026-08-18"]
           },
           "metadata": {
             "additionalProperties": {
@@ -69051,6 +69084,20 @@
               }
             ],
             "description": "If present, replaces the stored name. Omit to leave unchanged. Maximum 255 characters."
+          },
+          "policy_attestations": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/BetaUserProfilePolicyAttestationParams"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "Policy attestations to merge into the stored set, keyed by attestation key (for example `efs_edc_20261119`). Each value says how the platform established the attestation, and replaces the stored value whole. A key sent with `null` is withdrawn. Keys not provided are left unchanged. Keys must be attestation keys that Anthropic has published; any other key is rejected. Needs the `platform-efs-attestation-2026-11-05` beta header, and only platforms that Anthropic has approved for this can send it.",
+            "type": "object"
           }
         },
         "type": "object"
@@ -69456,7 +69503,8 @@
         "example": {
           "access_type": "application",
           "created_at": "2026-03-15T10:00:00Z",
-          "external_id": "user_12345",
+          "enforcement_actions": [],
+          "enforcement_status": "unrestricted",
           "external_user_details": {
             "account_status": "active",
             "country": "US",
@@ -69466,14 +69514,27 @@
             "onboarded_at": "2024-11-02T08:15:00Z",
             "reference_id": "user_12345"
           },
-          "external_user_onboarded_at": "2024-11-02T08:15:00Z",
           "id": "uprof_011CZkZCu8hGbp5mYRQgUmz9",
           "metadata": {},
           "name": "Example User",
-          "trust_grants": {
+          "policy_attestations": {},
+          "programs": {
             "cyber": {
-              "status": "active"
-            }
+              "requirements": null,
+              "status": "active",
+              "tiers": {
+                "a": {
+                  "status": "inactive"
+                },
+                "b": {
+                  "status": "inactive"
+                },
+                "c": {
+                  "status": "inactive"
+                }
+              }
+            },
+            "efs": null
           },
           "type": "user_profile",
           "updated_at": "2026-03-15T10:00:00Z"
@@ -69497,21 +69558,22 @@
             "description": "When this user profile was created, in RFC 3339 format.",
             "examples": ["2026-03-15T10:00:00Z"]
           },
-          "external_id": {
-            "anyOf": [
+          "enforcement_actions": {
+            "description": "The enforcement actions open on this profile; empty when none is open. Absent under the `user-profiles-2026-09-04` and earlier beta headers.",
+            "examples": [[]],
+            "items": {
+              "$ref": "#/components/schemas/BetaUserProfileEnforcementAction"
+            },
+            "type": "array"
+          },
+          "enforcement_status": {
+            "allOf": [
               {
-                "type": "string"
-              },
-              {
-                "type": "null"
+                "$ref": "#/components/schemas/BetaUserProfileEnforcementStatus"
               }
             ],
-            "description": "Platform's own identifier for this user. Not enforced unique. Legacy field, present only under the `user-profiles-2026-03-24` and `user-profiles-2026-08-18` beta headers; without one of them, the value is `external_user_details.reference_id`.",
-            "examples": ["user_12345"],
-            "x-anthropic-beta-required": [
-              "user-profiles-2026-03-24",
-              "user-profiles-2026-08-18"
-            ]
+            "description": "Anthropic's enforcement status of this profile, from its open enforcement actions and any identity check under review, by the first rule that applies: `banned` while any open action is a `ban`; `pending` while a restriction that an identity check can clear is open, the end user has submitted that check, Anthropic's review of it has not ended, and no open action's `reason` is `account_compromise`; `restricted` while any action is open; `unrestricted` while none is. Absent under the `user-profiles-2026-09-04` and earlier beta headers.",
+            "examples": ["unrestricted"]
           },
           "external_user_details": {
             "allOf": [
@@ -69531,19 +69593,6 @@
                 "reference_id": "user_12345"
               }
             ]
-          },
-          "external_user_onboarded_at": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/BetaTimestamp"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "When the entity this profile represents opened its account with the platform, as stated by the platform, in RFC 3339 format (UTC). `null` until the platform supplies one. Legacy field, present only under the `user-profiles-2026-08-18` beta header; without a legacy header, the value is `external_user_details.onboarded_at`.",
-            "examples": ["2024-11-02T08:15:00Z"],
-            "x-anthropic-beta-required": ["user-profiles-2026-08-18"]
           },
           "id": {
             "description": "Unique identifier for this user profile, prefixed `uprof_`.",
@@ -69570,23 +69619,40 @@
             "description": "Real-world name of the entity this profile represents (company or individual). For a company the platform resells Claude access to (`access_type` `passthrough`) this is that company's name. `null` until the platform supplies one.",
             "examples": ["Example User"]
           },
-          "trust_grants": {
+          "policy_attestations": {
             "additionalProperties": {
-              "$ref": "#/components/schemas/BetaUserProfileTrustGrant"
+              "$ref": "#/components/schemas/BetaUserProfilePolicyAttestation"
             },
-            "description": "Trust grants for this profile, keyed by grant name. Key omitted when no grant is active or in flight.",
+            "description": "Policy attestations recorded on this profile, keyed by attestation key (for example `efs_edc_20261119`). Each value says how the platform established the attestation. Send the `platform-efs-attestation-2026-11-05` beta header to read these; without that header this can be `{}` whatever the profile holds.",
+            "examples": [{}],
+            "type": "object"
+          },
+          "programs": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BetaUserProfilePrograms"
+              }
+            ],
+            "description": "The profile's standing in each Anthropic program, such as the Cyber Verification Program. Present when the request sends no user-profiles beta header; absent under the `user-profiles-2026-09-04` and earlier beta headers, which serve `trust_grants` instead.",
             "examples": [
               {
                 "cyber": {
-                  "status": "active"
-                }
+                  "requirements": null,
+                  "status": "active",
+                  "tiers": {
+                    "a": {
+                      "status": "inactive"
+                    },
+                    "b": {
+                      "status": "inactive"
+                    },
+                    "c": {
+                      "status": "inactive"
+                    }
+                  }
+                },
+                "efs": null
               }
-            ],
-            "type": "object",
-            "x-anthropic-beta-required": [
-              "user-profiles-2026-03-24",
-              "user-profiles-2026-08-18",
-              "user-profiles-2026-09-04"
             ]
           },
           "type": {
@@ -69609,10 +69675,15 @@
           "id",
           "type",
           "name",
-          "trust_grants",
+          "programs",
           "created_at",
           "metadata",
-          "updated_at"
+          "updated_at",
+          "policy_attestations",
+          "access_type",
+          "external_user_details",
+          "enforcement_status",
+          "enforcement_actions"
         ],
         "type": "object"
       },
@@ -69669,7 +69740,8 @@
             "examples": [
               "https://platform.claude.com/user-profiles/enrollment/M3J0bGJxZ2ppMnptbnB1"
             ],
-            "type": "string"
+            "type": "string",
+            "x-stainless-sensitive": true
           }
         },
         "required": ["type", "url", "expires_at"],
@@ -69689,7 +69761,7 @@
         "type": "object"
       },
       "BetaUserProfileClearedErrorDetails": {
-        "description": "Deleting a user profile removed it from the Workspace, and a user profile can't be attached to that Workspace again. Create a new Workspace for the user profile.",
+        "description": "An earlier delete of a user profile removed it from the Workspace, and a user profile can't be attached to that Workspace again. Create a new Workspace for the user profile.",
         "properties": {
           "error_code": {
             "const": "user_profile_cleared",
@@ -69700,6 +69772,380 @@
         "required": ["error_code"],
         "title": "UserProfileClearedErrorDetails",
         "type": "object"
+      },
+      "BetaUserProfileCyberProgram": {
+        "additionalProperties": false,
+        "description": "A user profile's standing in the Cyber Verification Program, which relaxes cyber safeguards for requests that name the profile.",
+        "example": {
+          "requirements": {
+            "data_retention": true,
+            "human_review": true
+          },
+          "status": "active",
+          "tiers": {
+            "a": {
+              "status": "inactive"
+            },
+            "b": {
+              "status": "active"
+            },
+            "c": {
+              "status": "inactive"
+            }
+          }
+        },
+        "properties": {
+          "requirements": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BetaUserProfileCyberRequirements"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a request that names the profile must allow to get the relaxed safeguards of every `active` tier. `null` when no tier is `active`, and wherever `tiers` is `{}`.",
+            "examples": [
+              {
+                "data_retention": true,
+                "human_review": true
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BetaUserProfileProgramStatus"
+              }
+            ],
+            "description": "`active` when at least one tier is `active`, or when the profile has the program's access to earlier models. That access is not a tier: a profile that has it alone reads `active` with every tier `inactive`, or with `tiers` `{}` on a response that does not report tiers. When nothing is `active`, `pending` means that an application or enrollment is under review, or that what Anthropic approved does not yet apply to this profile, and `rejected` means that the application or enrollment was declined.",
+            "examples": ["active"]
+          },
+          "tiers": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BetaUserProfileCyberTier"
+            },
+            "description": "The program's tiers, keyed by tier: `a` (Specialized Access), `b` (Red Team Access) and `c` (Defense Access). A response reports either every tier or none. When it reports them, as retrieving the profile normally does, every tier has a key, whether or not it applies to the profile. When it does not, as in the list of user profiles, `tiers` is `{}`, which does not mean that the tiers are inactive. No tier implies another, so read the tier you need. Anthropic may add tiers; ignore a key you do not recognize.",
+            "examples": [
+              {
+                "a": {
+                  "status": "inactive"
+                },
+                "b": {
+                  "status": "active"
+                },
+                "c": {
+                  "status": "inactive"
+                }
+              }
+            ],
+            "type": "object"
+          }
+        },
+        "required": ["status", "tiers", "requirements"],
+        "type": "object"
+      },
+      "BetaUserProfileCyberRequirements": {
+        "additionalProperties": false,
+        "description": "What a request that names the profile must allow to get the relaxed safeguards of the profile's `active` tiers. A field reads `true` when at least one of those tiers has the requirement and Anthropic has not waived it on that tier for the profile. A request that does not meet a requirement is still served, without the relaxed safeguards of the tiers that have it. The values differ between profiles and can change, so read them rather than assuming them.",
+        "example": {
+          "data_retention": true,
+          "human_review": true
+        },
+        "properties": {
+          "data_retention": {
+            "description": "Whether Anthropic must be able to retain the request's inference data.",
+            "examples": [true],
+            "type": "boolean"
+          },
+          "human_review": {
+            "description": "Whether Anthropic personnel must be allowed to review the data retained from the request.",
+            "examples": [true],
+            "type": "boolean"
+          }
+        },
+        "required": ["data_retention", "human_review"],
+        "type": "object"
+      },
+      "BetaUserProfileCyberTier": {
+        "additionalProperties": false,
+        "description": "One tier of the Cyber Verification Program.",
+        "example": {
+          "status": "active"
+        },
+        "properties": {
+          "status": {
+            "description": "`active` when the tier applies to the profile, otherwise `inactive`. The response does not say why a tier is `inactive`: it can be in review, declined, withdrawn, never applied for, or approved but not applied to this profile.",
+            "enum": ["active", "inactive"],
+            "examples": ["active"],
+            "type": "string"
+          }
+        },
+        "required": ["status"],
+        "type": "object"
+      },
+      "BetaUserProfileEfsFeature": {
+        "additionalProperties": false,
+        "description": "One feature of Enterprise Frontier Safeguards.",
+        "example": {
+          "status": "active"
+        },
+        "properties": {
+          "status": {
+            "description": "`active` when Anthropic has approved the entity the profile represents to use the feature, otherwise `inactive`. `active` does not mean that the feature is set up or switched on, which is a separate step.",
+            "enum": ["active", "inactive"],
+            "examples": ["active"],
+            "type": "string"
+          }
+        },
+        "required": ["status"],
+        "type": "object"
+      },
+      "BetaUserProfileEfsProgram": {
+        "additionalProperties": false,
+        "description": "A user profile's standing in Enterprise Frontier Safeguards, a program under which Anthropic approves the entity the profile represents and may approve any of the program's features.",
+        "example": {
+          "features": {
+            "cmek": {
+              "status": "active"
+            },
+            "data_retention_exemption": {
+              "status": "inactive"
+            },
+            "storage": {
+              "status": "inactive"
+            }
+          },
+          "status": "active"
+        },
+        "properties": {
+          "features": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BetaUserProfileEfsFeature"
+            },
+            "description": "The program's features, keyed by feature: `data_retention_exemption` (use of models that normally require data retention, without the data being retained), `cmek` (customer-managed encryption keys) and `storage` (customer-owned storage). Every feature that the caller's organization may read has a key, whether or not it is approved; a missing key does not mean that the feature is inactive. Anthropic may add features; ignore a key you do not recognize.",
+            "examples": [
+              {
+                "cmek": {
+                  "status": "active"
+                },
+                "data_retention_exemption": {
+                  "status": "inactive"
+                },
+                "storage": {
+                  "status": "inactive"
+                }
+              }
+            ],
+            "type": "object"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BetaUserProfileProgramStatus"
+              }
+            ],
+            "description": "Anthropic's decision on the entity the profile represents: `pending` while it is awaited, `active` once Anthropic has approved the entity for the program, or `rejected` once Anthropic has declined or has removed the entity from the program. `active` does not mean that any one feature is approved: read the feature you need in `features`.",
+            "examples": ["active"]
+          }
+        },
+        "required": ["status", "features"],
+        "type": "object",
+        "x-stainless-naming": {
+          "go": {
+            "property_name": "Efs"
+          }
+        }
+      },
+      "BetaUserProfileEnforcementAction": {
+        "description": "A limit Anthropic has placed on the entity this profile represents and not yet resolved, discriminated by `type`: `restriction` or `ban`. More types may be added; read a `type` you do not recognize as `restriction`.",
+        "discriminator": {
+          "mapping": {
+            "ban": "#/components/schemas/BetaUserProfileEnforcementActionBan",
+            "restriction": "#/components/schemas/BetaUserProfileEnforcementActionRestriction"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/BetaUserProfileEnforcementActionRestriction"
+          },
+          {
+            "$ref": "#/components/schemas/BetaUserProfileEnforcementActionBan"
+          }
+        ]
+      },
+      "BetaUserProfileEnforcementActionBan": {
+        "additionalProperties": false,
+        "description": "Anthropic has stopped serving the end user where the ban applies and does not plan to serve them there again.",
+        "example": {
+          "action": null,
+          "expires_at": null,
+          "id": "enac_011CZkZCu8hGbp5mYRQgUmz9",
+          "opened_at": "2026-10-02T19:30:00Z",
+          "reason": "usage_policy_violation",
+          "type": "ban"
+        },
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BetaUserProfileEnforcementActionNextStep"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Always `null`: the end user cannot clear a ban.",
+            "examples": [null]
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BetaTimestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Always `null`: a ban has no end date.",
+            "examples": [null]
+          },
+          "id": {
+            "description": "The action's ID (`enac_...`), stable while the action is open.",
+            "examples": ["enac_011CZkZCu8hGbp5mYRQgUmz9"],
+            "type": "string"
+          },
+          "opened_at": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BetaTimestamp"
+              }
+            ],
+            "description": "When Anthropic opened the action, in RFC 3339 format.",
+            "examples": ["2026-10-02T19:30:00Z"]
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BetaUserProfileEnforcementActionReason"
+              }
+            ],
+            "description": "Why Anthropic placed the limit: `unsupported_region`, `fraud_or_abuse`, `high_harm`, `usage_policy_violation`, `account_compromise` or `unspecified`.",
+            "examples": ["usage_policy_violation"]
+          },
+          "type": {
+            "const": "ban",
+            "examples": ["ban"],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "reason",
+          "action",
+          "opened_at",
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "BetaUserProfileEnforcementActionNextStep": {
+        "description": "The next step on this enforcement action: `verify` means the end user can clear the action by passing an identity check. More values may be added; read a value you do not recognize as `null`.",
+        "enum": ["verify"],
+        "type": "string"
+      },
+      "BetaUserProfileEnforcementActionReason": {
+        "description": "Why Anthropic placed this enforcement action: `unsupported_region`, `fraud_or_abuse`, `high_harm`, `usage_policy_violation`, `account_compromise` or `unspecified`. More values may be added; read a value you do not recognize as `unspecified`.",
+        "enum": [
+          "unsupported_region",
+          "fraud_or_abuse",
+          "high_harm",
+          "usage_policy_violation",
+          "account_compromise",
+          "unspecified"
+        ],
+        "type": "string"
+      },
+      "BetaUserProfileEnforcementActionRestriction": {
+        "additionalProperties": false,
+        "description": "Anthropic has limited how it serves the end user until the action is resolved. The end user may still be served in part.",
+        "example": {
+          "action": "verify",
+          "expires_at": null,
+          "id": "enac_011CZkZCu8hGbp5mYRQgUmz9",
+          "opened_at": "2026-10-02T19:30:00Z",
+          "reason": "fraud_or_abuse",
+          "type": "restriction"
+        },
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BetaUserProfileEnforcementActionNextStep"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The next step on the action: `verify` or `null`. `verify`: the end user can clear it now by passing an identity check. `null`: there is nothing the end user can do now to clear it, including while Anthropic reviews an identity check the end user submitted.",
+            "examples": ["verify"]
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BetaTimestamp"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the action ends on its own, in RFC 3339 format; it stops showing once this time has passed. `null` when it has no end date, and always `null` when `reason` is `account_compromise`.",
+            "examples": [null]
+          },
+          "id": {
+            "description": "The action's ID (`enac_...`), stable while the action is open.",
+            "examples": ["enac_011CZkZCu8hGbp5mYRQgUmz9"],
+            "type": "string"
+          },
+          "opened_at": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BetaTimestamp"
+              }
+            ],
+            "description": "When Anthropic opened the action, in RFC 3339 format.",
+            "examples": ["2026-10-02T19:30:00Z"]
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BetaUserProfileEnforcementActionReason"
+              }
+            ],
+            "description": "Why Anthropic placed the limit: `unsupported_region`, `fraud_or_abuse`, `high_harm`, `usage_policy_violation`, `account_compromise` or `unspecified`.",
+            "examples": ["fraud_or_abuse"]
+          },
+          "type": {
+            "const": "restriction",
+            "examples": ["restriction"],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "reason",
+          "action",
+          "opened_at",
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "BetaUserProfileEnforcementStatus": {
+        "description": "Anthropic's enforcement status of this profile: `unrestricted`, `pending`, `restricted` or `banned`. More values may be added; read a value you do not recognize as `restricted`.",
+        "enum": ["unrestricted", "pending", "restricted", "banned"],
+        "type": "string"
       },
       "BetaUserProfileEnrollEndUserAction": {
         "additionalProperties": false,
@@ -69952,6 +70398,196 @@
         "title": "UserProfileNotFoundErrorDetails",
         "type": "object"
       },
+      "BetaUserProfilePolicyAttestation": {
+        "description": "A recorded policy attestation and how the platform established it, discriminated by `type`: `list`, `policy` or `unspecified`. Treat a `type` you do not recognize as `unspecified`; more may be added.",
+        "discriminator": {
+          "mapping": {
+            "list": "#/components/schemas/BetaUserProfilePolicyAttestationListMatch",
+            "policy": "#/components/schemas/BetaUserProfilePolicyAttestationDefinition",
+            "unspecified": "#/components/schemas/BetaUserProfilePolicyAttestationUnspecified"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/BetaUserProfilePolicyAttestationListMatch"
+          },
+          {
+            "$ref": "#/components/schemas/BetaUserProfilePolicyAttestationDefinition"
+          },
+          {
+            "$ref": "#/components/schemas/BetaUserProfilePolicyAttestationUnspecified"
+          }
+        ]
+      },
+      "BetaUserProfilePolicyAttestationDefinition": {
+        "additionalProperties": false,
+        "description": "The platform itself applied the definition in the attestation key's policy. Only platforms that Anthropic has approved to apply the definition themselves may use this type. Others use `list`.",
+        "properties": {
+          "type": {
+            "const": "policy",
+            "type": "string"
+          }
+        },
+        "required": ["type"],
+        "type": "object"
+      },
+      "BetaUserProfilePolicyAttestationListMatch": {
+        "additionalProperties": false,
+        "description": "The platform found the end customer in a version of the attestation key's eligibility list.",
+        "properties": {
+          "eligibility_list_id": {
+            "description": "ID of the version of the attestation key's eligibility list in which the platform found the end customer, prefixed `elst_`.",
+            "type": "string"
+          },
+          "type": {
+            "const": "list",
+            "type": "string"
+          }
+        },
+        "required": ["type", "eligibility_list_id"],
+        "type": "object"
+      },
+      "BetaUserProfilePolicyAttestationParams": {
+        "description": "A policy attestation to record and how the platform established it, discriminated by `type`: `list` or `policy`.",
+        "discriminator": {
+          "mapping": {
+            "list": "#/components/schemas/BetaUserProfilePolicyAttestationListMatch",
+            "policy": "#/components/schemas/BetaUserProfilePolicyAttestationDefinition"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/BetaUserProfilePolicyAttestationListMatch"
+          },
+          {
+            "$ref": "#/components/schemas/BetaUserProfilePolicyAttestationDefinition"
+          }
+        ]
+      },
+      "BetaUserProfilePolicyAttestationUnspecified": {
+        "additionalProperties": false,
+        "description": "The attestation was recorded without saying how it was established.",
+        "properties": {
+          "type": {
+            "const": "unspecified",
+            "type": "string"
+          }
+        },
+        "required": ["type"],
+        "type": "object"
+      },
+      "BetaUserProfileProgramStatus": {
+        "description": "A user profile's status in a program. Each program's `status` field says what the values mean there.",
+        "enum": ["active", "pending", "rejected"],
+        "type": "string",
+        "x-enum-descriptions": [
+          "The profile is in the program.",
+          "The profile is not in the program yet, and something is still awaited.",
+          "The profile is not in the program and nothing is awaited: Anthropic has declined, or has withdrawn an earlier approval."
+        ]
+      },
+      "BetaUserProfilePrograms": {
+        "additionalProperties": false,
+        "description": "A user profile's standing in each program. A program is a set of capabilities or exemptions that Anthropic approves for the entity the profile represents. A program reads `null` when the profile has no status in it, when the caller's organization is not entitled to read programs, or when the response does not report that program. Retrieving the profile reports every program. Anthropic may add programs; ignore a key you do not recognize.",
+        "example": {
+          "cyber": {
+            "requirements": {
+              "data_retention": true,
+              "human_review": true
+            },
+            "status": "active",
+            "tiers": {
+              "a": {
+                "status": "inactive"
+              },
+              "b": {
+                "status": "active"
+              },
+              "c": {
+                "status": "inactive"
+              }
+            }
+          },
+          "efs": {
+            "features": {
+              "cmek": {
+                "status": "active"
+              },
+              "data_retention_exemption": {
+                "status": "inactive"
+              },
+              "storage": {
+                "status": "inactive"
+              }
+            },
+            "status": "active"
+          }
+        },
+        "properties": {
+          "cyber": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BetaUserProfileCyberProgram"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The profile's standing in the Cyber Verification Program. `null` when the profile has no status in it. Only retrieving the profile gives the full answer: a list or update response can show `null`, or a status other than `active`, for a profile that reads `active` when retrieved.",
+            "examples": [
+              {
+                "requirements": {
+                  "data_retention": true,
+                  "human_review": true
+                },
+                "status": "active",
+                "tiers": {
+                  "a": {
+                    "status": "inactive"
+                  },
+                  "b": {
+                    "status": "active"
+                  },
+                  "c": {
+                    "status": "inactive"
+                  }
+                }
+              }
+            ]
+          },
+          "efs": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BetaUserProfileEfsProgram"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The profile's standing in Enterprise Frontier Safeguards. `null` unless the platform's attestation for the program is in place on this profile, or the entity it represents has applied to the program. A list of user profiles does not report this program: there it reads `null` for every profile, so retrieve the profile to read it.",
+            "examples": [
+              {
+                "features": {
+                  "cmek": {
+                    "status": "active"
+                  },
+                  "data_retention_exemption": {
+                    "status": "inactive"
+                  },
+                  "storage": {
+                    "status": "inactive"
+                  }
+                },
+                "status": "active"
+              }
+            ]
+          }
+        },
+        "required": ["cyber", "efs"],
+        "type": "object"
+      },
       "BetaUserProfileRequiredErrorDetails": {
         "description": "The request sets `billing_policy.bill_to` to `\"user_profile\"` but names no user profile. Name the profile to bill in the `anthropic-user-profile-id` header.",
         "properties": {
@@ -69963,23 +70599,6 @@
         },
         "required": ["error_code"],
         "title": "UserProfileRequiredErrorDetails",
-        "type": "object"
-      },
-      "BetaUserProfileTrustGrant": {
-        "additionalProperties": false,
-        "description": "The status of one trust grant on a user profile, listed in the profile's `trust_grants` map under the grant's name.",
-        "example": {
-          "status": "active"
-        },
-        "properties": {
-          "status": {
-            "description": "Status of the trust grant.",
-            "enum": ["active", "pending", "rejected"],
-            "examples": ["active"],
-            "type": "string"
-          }
-        },
-        "required": ["status"],
         "type": "object"
       },
       "BetaUserScope": {
@@ -72860,11 +73479,11 @@
                 "type": "null"
               }
             ],
-            "description": "ID of a user profile to attach to the Workspace. Every inference request through the Workspace must then name this user profile; the API rejects a request that names none or a different one. The user profile can't be replaced or removed later; only deleting the user profile clears it.",
+            "description": "ID of a user profile to attach to the Workspace. Every inference request through the Workspace must then name this user profile; the API rejects a request that names none or a different one. The user profile can't be replaced or removed later, and it can't be deleted until every Workspace that has it is archived.",
             "examples": ["uprof_01SDCCSbTxrXDpWc1phhtcfK"],
             "title": "User Profile Id",
             "x-stainless-description": {
-              "terraform": "ID of a user profile to attach to the Workspace. Every inference request through the Workspace must then name this user profile; the API rejects a request that names none or a different one. The user profile can't be replaced or removed later; only deleting the user profile clears it.\n\nTo use a different value, create a new workspace, as another `anthropic_workspace` resource, and move over to it. A value that is not known until apply, such as the `id` of a resource that the same plan creates, passes the plan. If it turns out to be different, the apply fails and the workspace stays as it is.\n\nA workspace and its key must have the same user profile, or both have none."
+              "terraform": "ID of a user profile to attach to the Workspace. Every inference request through the Workspace must then name this user profile; the API rejects a request that names none or a different one. The user profile can't be replaced or removed later, and it can't be deleted until every Workspace that has it is archived.\n\nTo use a different value, create a new workspace, as another `anthropic_workspace` resource, and move over to it. A value that is not known until apply, such as the `id` of a resource that the same plan creates, passes the plan. If it turns out to be different, the apply fails and the workspace stays as it is.\n\nA workspace and its key must have the same user profile, or both have none."
             },
             "x-stainless-terraform-field-type": "computed_optional",
             "x-stainless-terraform-fixed-once-set": true
@@ -73343,7 +73962,7 @@
             "title": "Tags"
           },
           "user_profile_id": {
-            "description": "ID of a user profile to attach to the Workspace. Every inference request through the Workspace must then name this user profile; the API rejects a request that names none or a different one. Once set, it can't be replaced or removed (sending the same ID again changes nothing); only deleting the user profile clears it. It can't be set on a Workspace whose External Key isn't bound to this user profile. The default Workspace can't have a user profile.",
+            "description": "ID of a user profile to attach to the Workspace. Every inference request through the Workspace must then name this user profile; the API rejects a request that names none or a different one. Once set, it can't be replaced or removed (sending the same ID again changes nothing), and the user profile can't be deleted until every Workspace that has it is archived. It can't be set on a Workspace whose External Key isn't bound to this user profile. The default Workspace can't have a user profile.",
             "examples": ["uprof_01SDCCSbTxrXDpWc1phhtcfK"],
             "title": "User Profile Id",
             "type": "string"
@@ -90388,7 +91007,7 @@
             "type": "string"
           },
           "organization_role": {
-            "description": "Org-level role. A federation rule may only be created or retargeted to grant `org:admin` scope when this is `admin`. A rule granting `org:admin` whose target is later demoted to `developer` is rejected at token exchange. Rules granting `org:admin` are managed in the Console.",
+            "description": "Org-level role. A token with `org:admin` scope can do only what the service account's roles allow. Rules granting `org:admin` are managed in the Console.",
             "enum": ["admin", "developer"],
             "title": "Organization Role",
             "type": "string"
@@ -93100,7 +93719,8 @@
             "examples": [
               "https://platform.claude.com/user-profiles/enrollment/M3J0bGJxZ2ppMnptbnB1"
             ],
-            "type": "string"
+            "type": "string",
+            "x-stainless-sensitive": true
           }
         },
         "required": ["type", "url", "expires_at"],
@@ -93120,7 +93740,7 @@
         "type": "object"
       },
       "UserProfileClearedErrorDetails": {
-        "description": "Deleting a user profile removed it from the Workspace, and a user profile can't be attached to that Workspace again. Create a new Workspace for the user profile.",
+        "description": "An earlier delete of a user profile removed it from the Workspace, and a user profile can't be attached to that Workspace again. Create a new Workspace for the user profile.",
         "properties": {
           "error_code": {
             "const": "user_profile_cleared",
@@ -95254,11 +95874,11 @@
                 "type": "null"
               }
             ],
-            "description": "ID of a user profile to attach to the Workspace. Every inference request through the Workspace must then name this user profile; the API rejects a request that names none or a different one. The user profile can't be replaced or removed later; only deleting the user profile clears it.",
+            "description": "ID of a user profile to attach to the Workspace. Every inference request through the Workspace must then name this user profile; the API rejects a request that names none or a different one. The user profile can't be replaced or removed later, and it can't be deleted until every Workspace that has it is archived.",
             "examples": ["uprof_01SDCCSbTxrXDpWc1phhtcfK"],
             "title": "User Profile Id",
             "x-stainless-description": {
-              "terraform": "ID of a user profile to attach to the Workspace. Every inference request through the Workspace must then name this user profile; the API rejects a request that names none or a different one. The user profile can't be replaced or removed later; only deleting the user profile clears it.\n\nTo use a different value, create a new workspace, as another `anthropic_workspace` resource, and move over to it. A value that is not known until apply, such as the `id` of a resource that the same plan creates, passes the plan. If it turns out to be different, the apply fails and the workspace stays as it is.\n\nA workspace and its key must have the same user profile, or both have none."
+              "terraform": "ID of a user profile to attach to the Workspace. Every inference request through the Workspace must then name this user profile; the API rejects a request that names none or a different one. The user profile can't be replaced or removed later, and it can't be deleted until every Workspace that has it is archived.\n\nTo use a different value, create a new workspace, as another `anthropic_workspace` resource, and move over to it. A value that is not known until apply, such as the `id` of a resource that the same plan creates, passes the plan. If it turns out to be different, the apply fails and the workspace stays as it is.\n\nA workspace and its key must have the same user profile, or both have none."
             },
             "x-stainless-terraform-field-type": "computed_optional",
             "x-stainless-terraform-fixed-once-set": true
@@ -95725,7 +96345,7 @@
             "title": "Tags"
           },
           "user_profile_id": {
-            "description": "ID of a user profile to attach to the Workspace. Every inference request through the Workspace must then name this user profile; the API rejects a request that names none or a different one. Once set, it can't be replaced or removed (sending the same ID again changes nothing); only deleting the user profile clears it. It can't be set on a Workspace whose External Key isn't bound to this user profile. The default Workspace can't have a user profile.",
+            "description": "ID of a user profile to attach to the Workspace. Every inference request through the Workspace must then name this user profile; the API rejects a request that names none or a different one. Once set, it can't be replaced or removed (sending the same ID again changes nothing), and the user profile can't be deleted until every Workspace that has it is archived. It can't be set on a Workspace whose External Key isn't bound to this user profile. The default Workspace can't have a user profile.",
             "examples": ["uprof_01SDCCSbTxrXDpWc1phhtcfK"],
             "title": "User Profile Id",
             "type": "string"
@@ -96219,10 +96839,7 @@
             "name": "page",
             "required": false,
             "schema": {
-              "type": "string",
-              "x-stainless-pagination-property": {
-                "purpose": "next_cursor_param"
-              }
+              "type": "string"
             }
           },
           {
@@ -96458,10 +97075,7 @@
             "name": "page",
             "required": false,
             "schema": {
-              "type": "string",
-              "x-stainless-pagination-property": {
-                "purpose": "next_cursor_param"
-              }
+              "type": "string"
             }
           }
         ],
@@ -97563,10 +98177,7 @@
             "name": "page",
             "required": false,
             "schema": {
-              "type": "string",
-              "x-stainless-pagination-property": {
-                "purpose": "next_cursor_param"
-              }
+              "type": "string"
             }
           },
           {
@@ -98042,10 +98653,7 @@
             "name": "page",
             "required": false,
             "schema": {
-              "type": "string",
-              "x-stainless-pagination-property": {
-                "purpose": "next_cursor_param"
-              }
+              "type": "string"
             }
           },
           {
@@ -99938,10 +100546,7 @@
             "name": "page",
             "required": false,
             "schema": {
-              "type": "string",
-              "x-stainless-pagination-property": {
-                "purpose": "next_cursor_param"
-              }
+              "type": "string"
             }
           },
           {
@@ -101541,10 +102146,7 @@
             "name": "page",
             "required": false,
             "schema": {
-              "type": "string",
-              "x-stainless-pagination-property": {
-                "purpose": "next_cursor_param"
-              }
+              "type": "string"
             }
           },
           {
@@ -103519,7 +104121,8 @@
                   "type": "null"
                 }
               ],
-              "title": "Authorization"
+              "title": "Authorization",
+              "x-stainless-sensitive": true
             }
           }
         ],
@@ -103761,7 +104364,8 @@
                   "type": "null"
                 }
               ],
-              "title": "Authorization"
+              "title": "Authorization",
+              "x-stainless-sensitive": true
             }
           },
           {
@@ -104071,7 +104675,8 @@
                   "type": "null"
                 }
               ],
-              "title": "Authorization"
+              "title": "Authorization",
+              "x-stainless-sensitive": true
             }
           }
         ],
@@ -104360,7 +104965,8 @@
                   "type": "null"
                 }
               ],
-              "title": "Authorization"
+              "title": "Authorization",
+              "x-stainless-sensitive": true
             }
           }
         ],
@@ -104655,7 +105261,8 @@
                   "type": "null"
                 }
               ],
-              "title": "Authorization"
+              "title": "Authorization",
+              "x-stainless-sensitive": true
             }
           },
           {
@@ -105600,7 +106207,8 @@
                   "type": "null"
                 }
               ],
-              "title": "Authorization"
+              "title": "Authorization",
+              "x-stainless-sensitive": true
             }
           }
         ],
@@ -114557,10 +115165,7 @@
             "name": "page",
             "required": false,
             "schema": {
-              "type": "string",
-              "x-stainless-pagination-property": {
-                "purpose": "next_cursor_param"
-              }
+              "type": "string"
             }
           },
           {
@@ -116546,10 +117151,7 @@
             "name": "page",
             "required": false,
             "schema": {
-              "type": "string",
-              "x-stainless-pagination-property": {
-                "purpose": "next_cursor_param"
-              }
+              "type": "string"
             }
           },
           {
@@ -128386,7 +128988,7 @@
     },
     "/v1/organizations/analytics/projects?beta=true": {
       "get": {
-        "description": "Get per-project activity for a given day, with cursor-based pagination.\n\nReturns activity metrics for each project in the new projects experience,\nsorted by project ID. Classic projects are reported by\n`/apps/chat/projects` instead. Use `group_by[]` to break projects out per\nmember or per RBAC group, and `filter[]` to scope results; the parameter\ndescriptions list the supported dimensions. Available to organizations on\na Claude Enterprise plan that have these projects turned on; other\norganizations get a 404. Requires an API key with the `read:analytics`\nscope.",
+        "description": "Get per-project activity for a given day, with cursor-based pagination.\n\nReturns activity metrics for each project in the new projects experience,\nsorted by project ID. Classic projects are reported by\n`/apps/chat/projects` instead. Use `group_by[]` to break projects out per\nmember or per RBAC group, and `filter[]` to scope results; the parameter\ndescriptions list the supported dimensions. Available to organizations on\na Claude Enterprise plan. Requires an API key with the `read:analytics`\nscope.",
         "operationId": "beta_get_session_projects_v1_organizations_analytics_projects_get",
         "parameters": [
           {
@@ -137500,7 +138102,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Invalid argument - The client specified an invalid argument"
           },
           "401": {
             "content": {
@@ -137569,7 +138171,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Permission denied - The caller does not have permission to execute the specified operation"
           },
           "404": {
             "content": {
@@ -137579,7 +138181,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Not found - Some requested entity was not found"
           },
           "408": {
             "content": {
@@ -137599,7 +138201,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Aborted - The operation was aborted due to concurrency issue"
           },
           "412": {
             "content": {
@@ -137765,7 +138367,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Invalid argument - The client specified an invalid argument"
           },
           "401": {
             "content": {
@@ -137834,7 +138436,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Permission denied - The caller does not have permission to execute the specified operation"
           },
           "404": {
             "content": {
@@ -137844,7 +138446,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Not found - Some requested entity was not found"
           },
           "408": {
             "content": {
@@ -137864,7 +138466,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Aborted - The operation was aborted due to concurrency issue"
           },
           "412": {
             "content": {
@@ -138040,7 +138642,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Invalid argument - The client specified an invalid argument"
           },
           "401": {
             "content": {
@@ -138109,7 +138711,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Permission denied - The caller does not have permission to execute the specified operation"
           },
           "404": {
             "content": {
@@ -138119,7 +138721,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Not found - Some requested entity was not found"
           },
           "408": {
             "content": {
@@ -138139,7 +138741,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Aborted - The operation was aborted due to concurrency issue"
           },
           "412": {
             "content": {
@@ -138304,7 +138906,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Invalid argument - The client specified an invalid argument"
           },
           "401": {
             "content": {
@@ -138373,7 +138975,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Permission denied - The caller does not have permission to execute the specified operation"
           },
           "404": {
             "content": {
@@ -138383,7 +138985,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Not found - Some requested entity was not found"
           },
           "408": {
             "content": {
@@ -138403,7 +139005,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Aborted - The operation was aborted due to concurrency issue"
           },
           "412": {
             "content": {
@@ -138561,7 +139163,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Invalid argument - The client specified an invalid argument"
           },
           "401": {
             "content": {
@@ -138630,7 +139232,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Permission denied - The caller does not have permission to execute the specified operation"
           },
           "404": {
             "content": {
@@ -138640,7 +139242,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Not found - Some requested entity was not found"
           },
           "408": {
             "content": {
@@ -138660,7 +139262,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Aborted - The operation was aborted due to concurrency issue"
           },
           "412": {
             "content": {
@@ -138869,7 +139471,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Invalid argument - The client specified an invalid argument"
           },
           "401": {
             "content": {
@@ -138938,7 +139540,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Permission denied - The caller does not have permission to execute the specified operation"
           },
           "404": {
             "content": {
@@ -138948,7 +139550,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Not found - Some requested entity was not found"
           },
           "408": {
             "content": {
@@ -139008,7 +139610,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Aborted - The operation was aborted due to concurrency issue"
           },
           "412": {
             "content": {
@@ -139174,7 +139776,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Invalid argument - The client specified an invalid argument"
           },
           "401": {
             "content": {
@@ -139243,7 +139845,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Permission denied - The caller does not have permission to execute the specified operation"
           },
           "404": {
             "content": {
@@ -139253,7 +139855,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Not found - Some requested entity was not found"
           },
           "408": {
             "content": {
@@ -139273,7 +139875,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Aborted - The operation was aborted due to concurrency issue"
           },
           "412": {
             "content": {
@@ -139430,7 +140032,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Invalid argument - The client specified an invalid argument"
           },
           "401": {
             "content": {
@@ -139499,7 +140101,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Permission denied - The caller does not have permission to execute the specified operation"
           },
           "404": {
             "content": {
@@ -139509,7 +140111,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Not found - Some requested entity was not found"
           },
           "408": {
             "content": {
@@ -139569,7 +140171,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Aborted - The operation was aborted due to concurrency issue"
           },
           "412": {
             "content": {
@@ -139733,7 +140335,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Invalid argument - The client specified an invalid argument"
           },
           "401": {
             "content": {
@@ -139802,7 +140404,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Permission denied - The caller does not have permission to execute the specified operation"
           },
           "404": {
             "content": {
@@ -139812,7 +140414,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Not found - Some requested entity was not found"
           },
           "408": {
             "content": {
@@ -139832,7 +140434,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Aborted - The operation was aborted due to concurrency issue"
           },
           "412": {
             "content": {
@@ -139997,7 +140599,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Invalid argument - The client specified an invalid argument"
           },
           "401": {
             "content": {
@@ -140066,7 +140668,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Permission denied - The caller does not have permission to execute the specified operation"
           },
           "404": {
             "content": {
@@ -140119,7 +140721,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Not found - Some requested entity was not found"
           },
           "408": {
             "content": {
@@ -140179,7 +140781,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Aborted - The operation was aborted due to concurrency issue"
           },
           "412": {
             "content": {
@@ -140372,7 +140974,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Invalid argument - The client specified an invalid argument"
           },
           "401": {
             "content": {
@@ -140441,7 +141043,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Permission denied - The caller does not have permission to execute the specified operation"
           },
           "404": {
             "content": {
@@ -140451,7 +141053,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Not found - Some requested entity was not found"
           },
           "408": {
             "content": {
@@ -140471,7 +141073,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Aborted - The operation was aborted due to concurrency issue"
           },
           "412": {
             "content": {
@@ -140676,7 +141278,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Invalid argument - The client specified an invalid argument"
           },
           "401": {
             "content": {
@@ -140745,7 +141347,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Permission denied - The caller does not have permission to execute the specified operation"
           },
           "404": {
             "content": {
@@ -140798,7 +141400,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Not found - Some requested entity was not found"
           },
           "408": {
             "content": {
@@ -140858,7 +141460,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Aborted - The operation was aborted due to concurrency issue"
           },
           "412": {
             "content": {
@@ -141024,7 +141626,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Invalid argument - The client specified an invalid argument"
           },
           "401": {
             "content": {
@@ -141093,7 +141695,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Permission denied - The caller does not have permission to execute the specified operation"
           },
           "404": {
             "content": {
@@ -141103,7 +141705,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Not found - Some requested entity was not found"
           },
           "408": {
             "content": {
@@ -141123,7 +141725,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Aborted - The operation was aborted due to concurrency issue"
           },
           "412": {
             "content": {
@@ -141294,7 +141896,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Invalid argument - The client specified an invalid argument"
           },
           "401": {
             "content": {
@@ -141363,7 +141965,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Permission denied - The caller does not have permission to execute the specified operation"
           },
           "404": {
             "content": {
@@ -141416,7 +142018,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Not found - Some requested entity was not found"
           },
           "408": {
             "content": {
@@ -141476,7 +142078,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Aborted - The operation was aborted due to concurrency issue"
           },
           "412": {
             "content": {
@@ -141660,7 +142262,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Invalid argument - The client specified an invalid argument"
           },
           "401": {
             "content": {
@@ -141729,7 +142331,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Permission denied - The caller does not have permission to execute the specified operation"
           },
           "404": {
             "content": {
@@ -141739,7 +142341,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Not found - Some requested entity was not found"
           },
           "408": {
             "content": {
@@ -141759,7 +142361,7 @@
                 }
               }
             },
-            "description": "Custom error status"
+            "description": "Aborted - The operation was aborted due to concurrency issue"
           },
           "412": {
             "content": {
@@ -170671,7 +171273,7 @@
         "summary": "List Service Accounts"
       },
       "post": {
-        "description": "**Requires an OAuth access token with the `org:admin` scope**, from `ant auth login --scope org:admin` or a workload identity federation rule; Admin API keys are not accepted. See [Manage WIF with the Admin API](/docs/en/manage-claude/wif-admin-api).\n\nCreate a service account.\n\nA service account is a named workload identity that federation rules\ntarget. `organization_role` is `developer` (default) or `admin`; a rule\nmay only be created or retargeted to grant `org:admin` scope when the\ntarget's `organization_role` is `admin`. Creating an `admin`-role service\naccount requires an interactive credential (a user OAuth token or a\nConsole session) — a workload may only create `developer`-role service\naccounts.",
+        "description": "**Requires an OAuth access token with the `org:admin` scope**, from `ant auth login --scope org:admin` or a workload identity federation rule; Admin API keys are not accepted. See [Manage WIF with the Admin API](/docs/en/manage-claude/wif-admin-api).\n\nCreate a service account.\n\nA service account is a named workload identity that federation rules\ntarget. `organization_role` is `developer` (default) or `admin`. A token\nwith `org:admin` scope can do only what the service account's roles allow.\nCreating an `admin`-role service account requires an interactive\ncredential (a user OAuth token or a Console session) — a workload may only\ncreate `developer`-role service accounts.",
         "operationId": "create_service_account_v1_organizations_service_accounts_post",
         "parameters": [
           {
@@ -174249,7 +174851,7 @@
         "summary": "List Service Accounts"
       },
       "post": {
-        "description": "**Requires an OAuth access token with the `org:admin` scope**, from `ant auth login --scope org:admin` or a workload identity federation rule; Admin API keys are not accepted. See [Manage WIF with the Admin API](/docs/en/manage-claude/wif-admin-api).\n\nCreate a service account.\n\nA service account is a named workload identity that federation rules\ntarget. `organization_role` is `developer` (default) or `admin`; a rule\nmay only be created or retargeted to grant `org:admin` scope when the\ntarget's `organization_role` is `admin`. Creating an `admin`-role service\naccount requires an interactive credential (a user OAuth token or a\nConsole session) — a workload may only create `developer`-role service\naccounts.",
+        "description": "**Requires an OAuth access token with the `org:admin` scope**, from `ant auth login --scope org:admin` or a workload identity federation rule; Admin API keys are not accepted. See [Manage WIF with the Admin API](/docs/en/manage-claude/wif-admin-api).\n\nCreate a service account.\n\nA service account is a named workload identity that federation rules\ntarget. `organization_role` is `developer` (default) or `admin`. A token\nwith `org:admin` scope can do only what the service account's roles allow.\nCreating an `admin`-role service account requires an interactive\ncredential (a user OAuth token or a Console session) — a workload may only\ncreate `developer`-role service accounts.",
         "operationId": "beta_create_service_account_v1_organizations_service_accounts_post",
         "parameters": [
           {
@@ -178491,7 +179093,7 @@
     },
     "/v1/organizations/telemetry_destinations/{destination_id}/workspaces/{workspace_id}?beta=true": {
       "delete": {
-        "description": "Remove one workspace from a destination's workspace list.\n\nUnder `include` the workspace's spans stop going to the destination. Under `exclude` they start. An archived workspace can be removed too.\n\nThe API returns 404 when the workspace isn't on the list. A destination whose `workspaces.type` is `all` doesn't have a list, so the API returns 400.\n\nSee the [OpenTelemetry export guide](https://platform.claude.com/docs/en/manage-claude/opentelemetry#choose-workspaces-for-a-destination) to learn more about choosing the workspaces of a destination.",
+        "description": "Remove one workspace from a destination's workspace list.\n\nUnder `include` the workspace's spans stop going to the destination. Under `exclude` they start. An archived workspace can be removed too.\n\nThe API returns 404 when the workspace isn't on the list. A destination whose `workspaces.type` is `all` doesn't have a list, so the API returns 400.\n\nSee the [OpenTelemetry export guide](https://platform.claude.com/docs/en/manage-claude/opentelemetry/api#choose-workspaces-for-a-destination) to learn more about choosing the workspaces of a destination.",
         "operationId": "BetaRemoveTelemetryDestinationWorkspace",
         "parameters": [
           {
@@ -178704,7 +179306,7 @@
         "x-anthropic-beta-required": ["telemetry-destinations-2026-08-11"]
       },
       "post": {
-        "description": "Add one workspace to a destination's workspace list.\n\nUnder `include` the workspace's spans start going to the destination. Under `exclude` they stop. A list holds at most 1,000 workspaces.\n\nAdding a workspace that is already on the list changes nothing and returns the existing entry. An archived workspace that isn't on the list yet can't be added. A destination whose `workspaces.type` is `all` doesn't have a list, so the API returns 400. To change which workspaces such a destination covers, update its `workspaces`.\n\nSee the [OpenTelemetry export guide](https://platform.claude.com/docs/en/manage-claude/opentelemetry#choose-workspaces-for-a-destination) to learn more about choosing the workspaces of a destination.",
+        "description": "Add one workspace to a destination's workspace list.\n\nUnder `include` the workspace's spans start going to the destination. Under `exclude` they stop. A list holds at most 1,000 workspaces.\n\nAdding a workspace that is already on the list changes nothing and returns the existing entry. An archived workspace that isn't on the list yet can't be added. A destination whose `workspaces.type` is `all` doesn't have a list, so the API returns 400. To change which workspaces such a destination covers, update its `workspaces`.\n\nSee the [OpenTelemetry export guide](https://platform.claude.com/docs/en/manage-claude/opentelemetry/api#choose-workspaces-for-a-destination) to learn more about choosing the workspaces of a destination.",
         "operationId": "BetaAddTelemetryDestinationWorkspace",
         "parameters": [
           {
@@ -178919,7 +179521,7 @@
     },
     "/v1/organizations/telemetry_destinations/{destination_id}/workspaces?beta=true": {
       "get": {
-        "description": "List the workspaces on a destination's workspace list, newest entry first.\n\nA destination whose `workspaces.type` is `all` doesn't have a list, so its page is empty. The list includes archived workspaces.\n\nSee the [OpenTelemetry export guide](https://platform.claude.com/docs/en/manage-claude/opentelemetry#choose-workspaces-for-a-destination) to learn more about choosing the workspaces of a destination.",
+        "description": "List the workspaces on a destination's workspace list, newest entry first.\n\nA destination whose `workspaces.type` is `all` doesn't have a list, so its page is empty. The list includes archived workspaces.\n\nSee the [OpenTelemetry export guide](https://platform.claude.com/docs/en/manage-claude/opentelemetry/api#choose-workspaces-for-a-destination) to learn more about choosing the workspaces of a destination.",
         "operationId": "BetaListTelemetryDestinationWorkspaces",
         "parameters": [
           {
@@ -179144,7 +179746,7 @@
     },
     "/v1/organizations/telemetry_destinations/{destination_id}?beta=true": {
       "delete": {
-        "description": "Delete a destination and its workspace list.\n\nThe API stops sending spans to the destination. The spans of the workspaces it covered still go to the other destinations that cover them. A deleted destination can't be read, listed, or restored.\n\nSee the [OpenTelemetry export guide](https://platform.claude.com/docs/en/manage-claude/opentelemetry#delivery-and-health) to learn more about managing a destination.",
+        "description": "Delete a destination and its workspace list.\n\nThe API stops sending spans to the destination. The spans of the workspaces it covered still go to the other destinations that cover them. A deleted destination can't be read, listed, or restored.\n\nSee the [OpenTelemetry export guide](https://platform.claude.com/docs/en/manage-claude/opentelemetry/api#delivery-and-health) to learn more about managing a destination.",
         "operationId": "BetaDeleteTelemetryDestination",
         "parameters": [
           {
@@ -179348,7 +179950,7 @@
         "x-anthropic-beta-required": ["telemetry-destinations-2026-08-11"]
       },
       "get": {
-        "description": "Read a destination's configuration, state, and most recent delivery results.\n\nSee the [OpenTelemetry export guide](https://platform.claude.com/docs/en/manage-claude/opentelemetry#delivery-and-health) to learn how the API delivers spans and when it disables a destination.",
+        "description": "Read a destination's configuration, state, and most recent delivery results.\n\nSee the [OpenTelemetry export guide](https://platform.claude.com/docs/en/manage-claude/opentelemetry/api#delivery-and-health) to learn how the API delivers spans and when it disables a destination.",
         "operationId": "BetaGetTelemetryDestination",
         "parameters": [
           {
@@ -179552,7 +180154,7 @@
         "x-anthropic-beta-required": ["telemetry-destinations-2026-08-11"]
       },
       "post": {
-        "description": "Change a telemetry destination's settings, its state, or which workspaces it covers.\n\nSend at least one field. Omitted fields keep their stored values, except the registered headers, which a change of the endpoint's hostname or port removes. Only `display_name`, `traces`, `traces.endpoint_url`, `traces.content_mode`, `traces.max_content_bytes`, and individual `headers` values accept `null`.\n\nIf another request changes the destination while the update runs, the API returns a 409 `conflict_error`. Read the destination again, then retry the update.\n\nSee the [OpenTelemetry export guide](https://platform.claude.com/docs/en/manage-claude/opentelemetry#delivery-and-health) to learn more about changing a destination.",
+        "description": "Change a telemetry destination's settings, its state, or which workspaces it covers.\n\nSend at least one field. Omitted fields keep their stored values, except the registered headers, which a change of the endpoint's hostname or port removes. Only `display_name`, `traces`, `traces.endpoint_url`, `traces.content_mode`, `traces.max_content_bytes`, and individual `headers` values accept `null`.\n\nIf another request changes the destination while the update runs, the API returns a 409 `conflict_error`. Read the destination again, then retry the update.\n\nSee the [OpenTelemetry export guide](https://platform.claude.com/docs/en/manage-claude/opentelemetry/api#delivery-and-health) to learn more about changing a destination.",
         "operationId": "BetaUpdateTelemetryDestination",
         "parameters": [
           {
@@ -179769,7 +180371,7 @@
     },
     "/v1/organizations/telemetry_destinations?beta=true": {
       "get": {
-        "description": "List the organization's destinations, newest first, optionally only those that cover given workspaces.\n\nSee the [OpenTelemetry export guide](https://platform.claude.com/docs/en/manage-claude/opentelemetry#set-up-api-tracing) to learn more about destinations.",
+        "description": "List the organization's destinations, newest first, optionally only those that cover given workspaces.\n\nSee the [OpenTelemetry export guide](https://platform.claude.com/docs/en/manage-claude/opentelemetry/api) to learn more about destinations.",
         "operationId": "BetaListTelemetryDestinations",
         "parameters": [
           {
@@ -179997,7 +180599,7 @@
         "x-anthropic-beta-required": ["telemetry-destinations-2026-08-11"]
       },
       "post": {
-        "description": "Register an OpenTelemetry destination for the organization.\n\nThe destination starts in state `enabled`. An organization can have at most 10 destinations, including disabled ones.\n\nSee the [OpenTelemetry export guide](https://platform.claude.com/docs/en/manage-claude/opentelemetry#add-a-destination) to learn more about adding a destination.",
+        "description": "Register an OpenTelemetry destination for the organization.\n\nThe destination starts in state `enabled`. An organization can have at most 10 destinations, including disabled ones.\n\nSee the [OpenTelemetry export guide](https://platform.claude.com/docs/en/manage-claude/opentelemetry/api#add-a-destination) to learn more about adding a destination.",
         "operationId": "BetaCreateTelemetryDestination",
         "parameters": [
           {
@@ -187263,6 +187865,7 @@
                     "examples": ["https://example.com/anthropic-webhooks"],
                     "minLength": 1,
                     "type": "string",
+                    "x-stainless-sensitive": true,
                     "x-stainless-terraform-field-type": "required"
                   }
                 },
@@ -187475,6 +188078,21 @@
               "description": "Whether to include the organization's default Workspace in the response",
               "title": "Include Default",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "Only the Workspaces with one of these user profiles (`uprof_...`) attached. At most 10 IDs. `before_id` isn't accepted with this filter; page forward with `after_id`.",
+            "in": "query",
+            "name": "user_profile_ids[]",
+            "required": false,
+            "schema": {
+              "description": "Only the Workspaces with one of these user profiles (`uprof_...`) attached. At most 10 IDs. `before_id` isn't accepted with this filter; page forward with `after_id`.",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 10,
+              "title": "User Profile Ids[]",
+              "type": "array"
             }
           },
           {
@@ -196114,6 +196732,9 @@
                               "$ref": "#/components/schemas/BetaStorageAttachLimitReachedErrorDetails"
                             },
                             {
+                              "$ref": "#/components/schemas/BetaStorageCapacityReachedErrorDetails"
+                            },
+                            {
                               "$ref": "#/components/schemas/BetaStorageNotAttachableErrorDetails"
                             },
                             {
@@ -196538,6 +197159,21 @@
             }
           },
           {
+            "description": "Only the Workspaces with one of these user profiles (`uprof_...`) attached. At most 10 IDs. `before_id` isn't accepted with this filter; page forward with `after_id`.",
+            "in": "query",
+            "name": "user_profile_ids[]",
+            "required": false,
+            "schema": {
+              "description": "Only the Workspaces with one of these user profiles (`uprof_...`) attached. At most 10 IDs. `before_id` isn't accepted with this filter; page forward with `after_id`.",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 10,
+              "title": "User Profile Ids[]",
+              "type": "array"
+            }
+          },
+          {
             "description": "Only the Workspaces with these IDs, at most 100. `include_archived` and `include_default` still apply, and IDs of Workspaces the caller can't list are left out.",
             "in": "query",
             "name": "ids[]",
@@ -196879,6 +197515,9 @@
                             },
                             {
                               "$ref": "#/components/schemas/BetaOrganizationNotEligibleErrorDetails"
+                            },
+                            {
+                              "$ref": "#/components/schemas/BetaStorageCapacityReachedErrorDetails"
                             },
                             {
                               "$ref": "#/components/schemas/BetaStorageNotAttachableErrorDetails"
@@ -198707,10 +199346,7 @@
             "name": "page",
             "required": false,
             "schema": {
-              "type": "string",
-              "x-stainless-pagination-property": {
-                "purpose": "next_cursor_param"
-              }
+              "type": "string"
             }
           },
           {
@@ -201043,10 +201679,7 @@
             "name": "page",
             "required": false,
             "schema": {
-              "type": "string",
-              "x-stainless-pagination-property": {
-                "purpose": "next_cursor_param"
-              }
+              "type": "string"
             }
           }
         ],
@@ -202430,10 +203063,7 @@
             "name": "page",
             "required": false,
             "schema": {
-              "type": "string",
-              "x-stainless-pagination-property": {
-                "purpose": "next_cursor_param"
-              }
+              "type": "string"
             }
           }
         ],
@@ -204489,10 +205119,7 @@
             "name": "page",
             "required": false,
             "schema": {
-              "type": "string",
-              "x-stainless-pagination-property": {
-                "purpose": "next_cursor_param"
-              }
+              "type": "string"
             }
           },
           {
@@ -204991,10 +205618,7 @@
                 }
               ],
               "description": "Pagination token for fetching a specific page of results.\n\nPass the value from a previous response's `next_page` field to get the next page of results.",
-              "title": "Page",
-              "x-stainless-pagination-property": {
-                "purpose": "next_cursor_param"
-              }
+              "title": "Page"
             }
           },
           {
@@ -206173,10 +206797,7 @@
                 }
               ],
               "description": "Optionally set to the `next_page` token from the previous response.",
-              "title": "Page",
-              "x-stainless-pagination-property": {
-                "purpose": "next_cursor_param"
-              }
+              "title": "Page"
             }
           },
           {
@@ -208208,10 +208829,7 @@
                 }
               ],
               "description": "Optionally set to the `next_page` token from the previous response.",
-              "title": "Page",
-              "x-stainless-pagination-property": {
-                "purpose": "next_cursor_param"
-              }
+              "title": "Page"
             }
           },
           {
@@ -209443,10 +210061,7 @@
                 }
               ],
               "description": "Pagination token for fetching a specific page of results.\n\nPass the value from a previous response's `next_page` field to get the next page of results.",
-              "title": "Page",
-              "x-stainless-pagination-property": {
-                "purpose": "next_cursor_param"
-              }
+              "title": "Page"
             }
           },
           {
@@ -212789,6 +213404,884 @@
         "summary": "Create User Profile"
       }
     },
+    "/v1/user_profiles/eligibility_lists/{eligibility_list_id}/content?beta=true": {
+      "get": {
+        "description": "Download the file of one version of an eligibility list. Compare the copy's length and SHA-256 with the version's `file.size_bytes` and `file.sha256`, and download again if either differs. Only platforms that Anthropic has approved for this can call it.",
+        "operationId": "BetaDownloadEligibilityList",
+        "parameters": [
+          {
+            "description": "The version of the Claude API you want to use.\n\nRead more about versioning and our version history [here](https://platform.claude.com/docs/en/api/versioning).",
+            "in": "header",
+            "name": "anthropic-version",
+            "required": false,
+            "schema": {
+              "description": "The version of the Claude API you want to use.\n\nRead more about versioning and our version history [here](https://platform.claude.com/docs/en/api/versioning).",
+              "type": "string"
+            }
+          },
+          {
+            "description": "This endpoint is in beta: requests must send `platform-efs-attestation-2026-11-05` in this header.",
+            "in": "header",
+            "name": "anthropic-beta",
+            "required": false,
+            "schema": {
+              "description": "This endpoint is in beta: requests must send `platform-efs-attestation-2026-11-05` in this header.",
+              "items": {
+                "$ref": "#/components/schemas/AnthropicBeta"
+              },
+              "type": "array",
+              "x-stainless-extend-default": true,
+              "x-stainless-param": "betas"
+            }
+          },
+          {
+            "description": "The ID of the version whose file to download (`elst_...`).",
+            "example": "elst_011CZkZEw1jJdr7oATSiWoB2",
+            "in": "path",
+            "name": "eligibility_list_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "x-stainless-cli-data-alias": "id"
+            }
+          },
+          {
+            "description": "Optional header to select the Workspace for this request. The value is a Workspace ID (for example, `wrkspc_011CZkZaBF1tNoB5wlCeusgy`).\n\nOnly needed for credentials that can act on more than one Workspace. A credential that belongs to a specific Workspace may omit it; if sent, it must match that Workspace.",
+            "example": "wrkspc_011CZkZaBF1tNoB5wlCeusgy",
+            "in": "header",
+            "name": "anthropic-workspace-id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "x-stainless-param": "workspace_id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful response (OK)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid argument - The client specified an invalid argument"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthenticated - The request does not have valid authentication credentials"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Permission denied - The caller does not have permission to execute the specified operation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "details": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/BetaEligibilityListFileRetiredErrorDetails"
+                            },
+                            {
+                              "$ref": "#/components/schemas/BetaEligibilityListNotFoundErrorDetails"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "const": "not_found_error",
+                          "type": "string"
+                        }
+                      },
+                      "required": ["message", "type"],
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": {
+                      "const": "error",
+                      "type": "string"
+                    }
+                  },
+                  "required": ["error", "request_id", "type"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not found - Some requested entity was not found"
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Deadline exceeded - The deadline expired before the operation could complete"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Aborted - The operation was aborted due to concurrency issue"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Failed precondition - Operation was rejected because the system is not in required state"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Out of range - Operation was attempted past the valid range"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Resource exhausted - Some resource has been exhausted (rate limiting)"
+          },
+          "431": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Request header fields too large - Request metadata was too large"
+          },
+          "499": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Cancelled - The operation was cancelled by the client"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Internal - Internal server error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Unimplemented - The operation is not implemented or supported"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "details": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/BetaAuthorizationCheckUnavailableErrorDetails"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "const": "overloaded_error",
+                          "type": "string"
+                        }
+                      },
+                      "required": ["message", "type"],
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": {
+                      "const": "error",
+                      "type": "string"
+                    }
+                  },
+                  "required": ["error", "request_id", "type"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unavailable - The service is currently unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Deadline exceeded - Upstream service did not respond in time"
+          }
+        },
+        "summary": "Download Eligibility List",
+        "x-anthropic-beta-required": ["platform-efs-attestation-2026-11-05"]
+      }
+    },
+    "/v1/user_profiles/eligibility_lists/{eligibility_list_id}?beta=true": {
+      "get": {
+        "description": "Read one version of an eligibility list. Only platforms that Anthropic has approved for this can call it.",
+        "operationId": "BetaGetEligibilityList",
+        "parameters": [
+          {
+            "description": "The version of the Claude API you want to use.\n\nRead more about versioning and our version history [here](https://platform.claude.com/docs/en/api/versioning).",
+            "in": "header",
+            "name": "anthropic-version",
+            "required": false,
+            "schema": {
+              "description": "The version of the Claude API you want to use.\n\nRead more about versioning and our version history [here](https://platform.claude.com/docs/en/api/versioning).",
+              "type": "string"
+            }
+          },
+          {
+            "description": "This endpoint is in beta: requests must send `platform-efs-attestation-2026-11-05` in this header.",
+            "in": "header",
+            "name": "anthropic-beta",
+            "required": false,
+            "schema": {
+              "description": "This endpoint is in beta: requests must send `platform-efs-attestation-2026-11-05` in this header.",
+              "items": {
+                "$ref": "#/components/schemas/AnthropicBeta"
+              },
+              "type": "array",
+              "x-stainless-extend-default": true,
+              "x-stainless-param": "betas"
+            }
+          },
+          {
+            "description": "The ID of the version to read (`elst_...`).",
+            "example": "elst_011CZkZEw1jJdr7oATSiWoB2",
+            "in": "path",
+            "name": "eligibility_list_id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "x-stainless-cli-data-alias": "id"
+            }
+          },
+          {
+            "description": "Optional header to select the Workspace for this request. The value is a Workspace ID (for example, `wrkspc_011CZkZaBF1tNoB5wlCeusgy`).\n\nOnly needed for credentials that can act on more than one Workspace. A credential that belongs to a specific Workspace may omit it; if sent, it must match that Workspace.",
+            "example": "wrkspc_011CZkZaBF1tNoB5wlCeusgy",
+            "in": "header",
+            "name": "anthropic-workspace-id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "x-stainless-param": "workspace_id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaEligibilityList"
+                }
+              }
+            },
+            "description": "Successful response (OK)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid argument - The client specified an invalid argument"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthenticated - The request does not have valid authentication credentials"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Permission denied - The caller does not have permission to execute the specified operation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "details": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/BetaEligibilityListNotFoundErrorDetails"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "const": "not_found_error",
+                          "type": "string"
+                        }
+                      },
+                      "required": ["message", "type"],
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": {
+                      "const": "error",
+                      "type": "string"
+                    }
+                  },
+                  "required": ["error", "request_id", "type"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Not found - Some requested entity was not found"
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Deadline exceeded - The deadline expired before the operation could complete"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Aborted - The operation was aborted due to concurrency issue"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Failed precondition - Operation was rejected because the system is not in required state"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Out of range - Operation was attempted past the valid range"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Resource exhausted - Some resource has been exhausted (rate limiting)"
+          },
+          "431": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Request header fields too large - Request metadata was too large"
+          },
+          "499": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Cancelled - The operation was cancelled by the client"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Internal - Internal server error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Unimplemented - The operation is not implemented or supported"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "details": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/BetaAuthorizationCheckUnavailableErrorDetails"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "const": "overloaded_error",
+                          "type": "string"
+                        }
+                      },
+                      "required": ["message", "type"],
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": {
+                      "const": "error",
+                      "type": "string"
+                    }
+                  },
+                  "required": ["error", "request_id", "type"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unavailable - The service is currently unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Deadline exceeded - Upstream service did not respond in time"
+          }
+        },
+        "summary": "Get Eligibility List",
+        "x-anthropic-beta-required": ["platform-efs-attestation-2026-11-05"]
+      }
+    },
+    "/v1/user_profiles/eligibility_lists?beta=true": {
+      "get": {
+        "description": "List the versions of the eligibility list that `policy` names, newest first. To learn whether the newest version has changed from the one you hold, send `limit=1` and compare the `id`. Only platforms that Anthropic has approved for this can call it.",
+        "operationId": "BetaListEligibilityLists",
+        "parameters": [
+          {
+            "description": "The version of the Claude API you want to use.\n\nRead more about versioning and our version history [here](https://platform.claude.com/docs/en/api/versioning).",
+            "in": "header",
+            "name": "anthropic-version",
+            "required": false,
+            "schema": {
+              "description": "The version of the Claude API you want to use.\n\nRead more about versioning and our version history [here](https://platform.claude.com/docs/en/api/versioning).",
+              "type": "string"
+            }
+          },
+          {
+            "description": "This endpoint is in beta: requests must send `platform-efs-attestation-2026-11-05` in this header.",
+            "in": "header",
+            "name": "anthropic-beta",
+            "required": false,
+            "schema": {
+              "description": "This endpoint is in beta: requests must send `platform-efs-attestation-2026-11-05` in this header.",
+              "items": {
+                "$ref": "#/components/schemas/AnthropicBeta"
+              },
+              "type": "array",
+              "x-stainless-extend-default": true,
+              "x-stainless-param": "betas"
+            }
+          },
+          {
+            "description": "The policy attestation key that names the list. A value that names no list returns no versions.",
+            "example": "efs_edc_20261119",
+            "in": "query",
+            "name": "policy",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The cursor for the page to return, taken from `next_page` in a previous response.\n\nLeave it out to get the first page.",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The maximum number of versions to return, from 1 to 1000. Defaults to 20.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Optional header to select the Workspace for this request. The value is a Workspace ID (for example, `wrkspc_011CZkZaBF1tNoB5wlCeusgy`).\n\nOnly needed for credentials that can act on more than one Workspace. A credential that belongs to a specific Workspace may omit it; if sent, it must match that Workspace.",
+            "example": "wrkspc_011CZkZaBF1tNoB5wlCeusgy",
+            "in": "header",
+            "name": "anthropic-workspace-id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "x-stainless-param": "workspace_id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaListEligibilityListsResponse"
+                }
+              }
+            },
+            "description": "Successful response (OK)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid argument - The client specified an invalid argument"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthenticated - The request does not have valid authentication credentials"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Permission denied - The caller does not have permission to execute the specified operation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Not found - Some requested entity was not found"
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Deadline exceeded - The deadline expired before the operation could complete"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Aborted - The operation was aborted due to concurrency issue"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Failed precondition - Operation was rejected because the system is not in required state"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Out of range - Operation was attempted past the valid range"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Resource exhausted - Some resource has been exhausted (rate limiting)"
+          },
+          "431": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Request header fields too large - Request metadata was too large"
+          },
+          "499": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Cancelled - The operation was cancelled by the client"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Internal - Internal server error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Unimplemented - The operation is not implemented or supported"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "details": {
+                          "anyOf": [
+                            {
+                              "$ref": "#/components/schemas/BetaAuthorizationCheckUnavailableErrorDetails"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "type": {
+                          "const": "overloaded_error",
+                          "type": "string"
+                        }
+                      },
+                      "required": ["message", "type"],
+                      "type": "object"
+                    },
+                    "request_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "type": {
+                      "const": "error",
+                      "type": "string"
+                    }
+                  },
+                  "required": ["error", "request_id", "type"],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unavailable - The service is currently unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BetaErrorResponse"
+                }
+              }
+            },
+            "description": "Deadline exceeded - Upstream service did not respond in time"
+          }
+        },
+        "summary": "List Eligibility Lists",
+        "x-anthropic-beta-required": ["platform-efs-attestation-2026-11-05"]
+      }
+    },
     "/v1/user_profiles/{user_profile_id}": {
       "delete": {
         "description": "Delete a user profile, for example when the end customer closes their account.\n\nStop sending the profile's ID first. See the [User profiles guide](https://platform.claude.com/docs/en/manage-claude/user-profiles#delete-a-profile) for what happens after a delete.",
@@ -215233,6 +216726,20 @@
             "schema": {
               "$ref": "#/components/schemas/BetaUserProfileListOrderBy"
             }
+          },
+          {
+            "description": "Return only the user profiles whose `enforcement_status` is one of these values: `unrestricted`, `pending`, `restricted` or `banned`. Repeat the parameter to match any of several. With it set, a page may hold fewer than `limit` profiles, or none, and still carry a `next_page`: the service examines a bounded number of profiles per request, and only a null `next_page` means the listing is complete. Rejected with `invalid_request_error` under the `user-profiles-2026-09-04` and earlier beta headers. Fails with `overloaded_error` when a profile's enforcement actions cannot be read for the moment.",
+            "explode": true,
+            "in": "query",
+            "name": "enforcement_status[]",
+            "required": false,
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/BetaUserProfileEnforcementStatus"
+              },
+              "type": "array"
+            },
+            "style": "form"
           },
           {
             "description": "Optional header to select the Workspace for this request. The value is a Workspace ID (for example, `wrkspc_011CZkZaBF1tNoB5wlCeusgy`).\n\nOnly needed for credentials that can act on more than one Workspace. A credential that belongs to a specific Workspace may omit it; if sent, it must match that Workspace.",
