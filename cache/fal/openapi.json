@@ -31036,7 +31036,7 @@
     },
     "/models/pricing/estimate": {
       "post": {
-        "description": "\nEstimates what requests would cost before you run them.\n\n**Request-based estimates** (`items`): send each request's endpoint and\ninput, and get back what it would cost if it succeeds. Each endpoint's own\nestimate reads the input to predict what the request uses (images, seconds,\ncharacters, ...), and the same pricing that bills the request prices it.\nAmounts are decimal strings in USD **before percentage discounts**; your\naccount's discount is applied at billing. An estimate is advisory, not a price\nlock, and estimating is never billed.\n\n- Up to 20 items per call, one request each\n- Items are priced on their own: one that can't be priced reports why in its\n  `error` and never fails the others\n- `status` is `partial` when something can't be predicted from the input\n  (see `warnings`); `rated_amount` then sums only what can\n- Endpoints without request-based pricing yet return `pricing_not_configured`\n  or `estimate_not_registered`\n\n**Deprecated:** `estimate_type` with `historical_api_price` (calls ×\nhistorical cost per call) or `unit_price` (units × one unit price). They keep\nworking for now; use `items` instead.\n\n**Authentication:** Required. Users must provide a valid API key.\n\nSee [fal.ai pricing](https://fal.ai/pricing) for more details.\n    \n\n**Required permissions:** none. Any authenticated caller can use this API.",
+        "description": "\nEstimates what requests would cost before you run them.\n\n**Request-based estimates** (`items`): send each request's endpoint and\ninput, and get back what it would cost if it succeeds. Each endpoint's own\nestimate reads the input to predict what the request uses (images, seconds,\ncharacters, ...), and the same pricing that bills the request prices it.\nAmounts are decimal strings in USD. `cost_subtotal` is the list price before\nany discount; your account's discount is applied at billing. An estimate is advisory, not a price\nlock, and estimating is never billed.\n\n- Up to 20 items per call, one request each\n- Items are priced on their own: one that can't be priced reports why in its\n  `error` and never fails the others\n- `status` is `partial` when something can't be predicted from the input\n  (see `warnings`); `cost_subtotal` then sums only what can\n- Endpoints without request-based pricing yet return `not_supported`\n\n**Deprecated:** `estimate_type` with `historical_api_price` (calls ×\nhistorical cost per call) or `unit_price` (units × one unit price). They keep\nworking for now; use `items` instead.\n\n**Authentication:** Required. Users must provide a valid API key.\n\nSee [fal.ai pricing](https://fal.ai/pricing) for more details.\n    \n\n**Required permissions:** none. Any authenticated caller can use this API.",
         "operationId": "estimatePricing",
         "requestBody": {
           "content": {
@@ -31203,11 +31203,13 @@
                     "summary": "Request-based estimate result",
                     "value": {
                       "confidence": "exact",
+                      "cost_subtotal": "0.000210000",
                       "currency": "USD",
                       "estimated_at": "2026-11-25T17:14:40.118Z",
                       "items": [
                         {
                           "basis": "input",
+                          "cost_subtotal": "0.000210000",
                           "count": 1,
                           "endpoint_id": "xai/tts/v1",
                           "error": null,
@@ -31230,18 +31232,16 @@
                               }
                             ],
                             "confidence": "exact",
+                            "cost_subtotal": "0.000210000",
                             "known_confidence": "exact",
                             "maximum": null,
-                            "minimum": null,
-                            "rated_amount": "0.000210000"
+                            "minimum": null
                           },
                           "priced_as": "xai/tts/v1",
-                          "rated_amount": "0.000210000",
                           "status": "complete",
                           "warnings": []
                         }
                       ],
-                      "rated_amount": "0.000210000",
                       "status": "complete"
                     }
                   },
@@ -31264,6 +31264,10 @@
                           "enum": ["exact", "approximate", "unavailable"],
                           "type": "string"
                         },
+                        "cost_subtotal": {
+                          "description": "The items' sum; null when any item is unavailable, in USD as a decimal string with 9 places, at list price before any discount.",
+                          "type": ["string", "null"]
+                        },
                         "currency": {
                           "description": "Three-letter currency code (ISO 4217), 'USD'.",
                           "maxLength": 3,
@@ -31281,6 +31285,10 @@
                               "basis": {
                                 "description": "What the item was priced from: 'input'.",
                                 "type": "string"
+                              },
+                              "cost_subtotal": {
+                                "description": "The request's price, in USD as a decimal string with 9 places, at list price before any discount.",
+                                "type": ["string", "null"]
                               },
                               "count": {
                                 "description": "Requests priced; always 1 for now.",
@@ -31338,16 +31346,13 @@
                                     "type": "string"
                                   },
                                   "type": {
-                                    "description": "Machine-readable reason.",
+                                    "description": "Machine-readable reason. not_supported: the endpoint has no request estimates yet. estimate_unavailable: fal can't estimate the endpoint right now.",
                                     "enum": [
                                       "endpoint_not_found",
                                       "invalid_input",
-                                      "estimate_not_registered",
-                                      "schema_mismatch",
-                                      "pricing_not_configured",
-                                      "pricing_unloadable",
+                                      "not_supported",
                                       "quantity_unavailable",
-                                      "estimator_error"
+                                      "estimate_unavailable"
                                     ],
                                     "type": "string"
                                   }
@@ -31363,7 +31368,7 @@
                                 "description": "One request's price; null when status is unavailable.",
                                 "properties": {
                                   "clamped": {
-                                    "description": "'minimum' or 'maximum' when that bound set rated_amount; null when neither did.",
+                                    "description": "'minimum' or 'maximum' when that bound set cost_subtotal; null when neither did.",
                                     "type": ["string", "null"]
                                   },
                                   "components": {
@@ -31452,6 +31457,10 @@
                                     ],
                                     "type": "string"
                                   },
+                                  "cost_subtotal": {
+                                    "description": "One request's known amounts summed, in USD as a decimal string with 9 places, at list price before any discount.",
+                                    "type": "string"
+                                  },
                                   "known_confidence": {
                                     "description": "The confidence of the parts that are known.",
                                     "enum": [
@@ -31468,15 +31477,11 @@
                                   "minimum": {
                                     "description": "The price's lower bound, if the pricing has one.",
                                     "type": ["string", "null"]
-                                  },
-                                  "rated_amount": {
-                                    "description": "One request's known amounts summed, in USD as a decimal string with 9 places, before percentage discounts.",
-                                    "type": "string"
                                   }
                                 },
                                 "required": [
                                   "components",
-                                  "rated_amount",
+                                  "cost_subtotal",
                                   "clamped",
                                   "confidence",
                                   "known_confidence",
@@ -31487,10 +31492,6 @@
                               },
                               "priced_as": {
                                 "description": "The endpoint whose pricing priced the item.",
-                                "type": ["string", "null"]
-                              },
-                              "rated_amount": {
-                                "description": "The request's price, in USD as a decimal string with 9 places, before percentage discounts.",
                                 "type": ["string", "null"]
                               },
                               "status": {
@@ -31525,17 +31526,13 @@
                               "status",
                               "warnings",
                               "error",
-                              "rated_amount",
+                              "cost_subtotal",
                               "per_request",
                               "priced_as"
                             ],
                             "type": "object"
                           },
                           "type": "array"
-                        },
-                        "rated_amount": {
-                          "description": "The items' sum; null when any item is unavailable, in USD as a decimal string with 9 places, before percentage discounts.",
-                          "type": ["string", "null"]
                         },
                         "status": {
                           "description": "complete only if every item is.",
@@ -31547,7 +31544,7 @@
                         "estimated_at",
                         "status",
                         "confidence",
-                        "rated_amount",
+                        "cost_subtotal",
                         "items"
                       ],
                       "type": "object"
