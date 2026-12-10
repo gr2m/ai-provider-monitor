@@ -645,7 +645,7 @@
           },
           {
             "items": {
-              "$ref": "#/components/schemas/InputMessageParam"
+              "$ref": "#/components/schemas/CreateSessionItemParam"
             },
             "maxItems": 16384,
             "minItems": 0,
@@ -3118,35 +3118,25 @@
         ],
         "type": "object"
       },
-      "InputMessageParam": {
-        "additionalProperties": false,
-        "description": "A user message submitted to a session.",
-        "properties": {
-          "content": {
-            "description": "The content of the message.",
-            "items": {
-              "$ref": "#/components/schemas/InputContentParam"
-            },
-            "maxItems": 16384,
-            "minItems": 0,
-            "type": "array"
+      "CreateSessionItemParam": {
+        "discriminator": {
+          "mapping": {
+            "function_call": "#/components/schemas/SessionFunctionParamFunctionCall",
+            "function_call_output": "#/components/schemas/SessionFunctionParamFunctionCallOutput",
+            "message": "#/components/schemas/SessionMessageParam"
           },
-          "role": {
-            "const": "user",
-            "default": "user",
-            "description": "The role of the message author. Always `user`.",
-            "type": "string"
-          },
-          "type": {
-            "const": "message",
-            "default": "message",
-            "description": "The type of the input item. Always `message`.",
-            "type": "string"
-          }
+          "propertyName": "type"
         },
-        "required": [
-          "role",
-          "content"
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SessionMessageParam"
+          },
+          {
+            "$ref": "#/components/schemas/SessionFunctionParamFunctionCall"
+          },
+          {
+            "$ref": "#/components/schemas/SessionFunctionParamFunctionCallOutput"
+          }
         ],
         "type": "object"
       },
@@ -4662,23 +4652,87 @@
           }
         ]
       },
-      "InputContentParam": {
-        "description": "Content included in an input message.",
+      "SessionMessageParam": {
         "discriminator": {
           "mapping": {
-            "input_image": "#/components/schemas/InputContentParamInputImage",
-            "input_text": "#/components/schemas/InputContentParamInputText"
+            "assistant": "#/components/schemas/SessionMessageParamAssistant",
+            "developer": "#/components/schemas/SessionMessageParamDeveloper",
+            "user": "#/components/schemas/SessionMessageParamUser"
           },
-          "propertyName": "type"
+          "propertyName": "role"
         },
         "oneOf": [
           {
-            "$ref": "#/components/schemas/InputContentParamInputText"
+            "$ref": "#/components/schemas/SessionMessageParamUser"
           },
           {
-            "$ref": "#/components/schemas/InputContentParamInputImage"
+            "$ref": "#/components/schemas/SessionMessageParamDeveloper"
+          },
+          {
+            "$ref": "#/components/schemas/SessionMessageParamAssistant"
           }
         ]
+      },
+      "SessionFunctionParamFunctionCall": {
+        "additionalProperties": false,
+        "description": "A historical call. If a result is supplied, it must follow the call and use its ID.",
+        "properties": {
+          "arguments": {
+            "maxLength": 1048576,
+            "minLength": 0,
+            "type": "string"
+          },
+          "call_id": {
+            "maxLength": 1048576,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 1048576,
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": {
+            "const": "function_call",
+            "default": "function_call",
+            "description": "The type of the object. Always `function_call`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "call_id",
+          "name",
+          "arguments"
+        ],
+        "type": "object"
+      },
+      "SessionFunctionParamFunctionCallOutput": {
+        "additionalProperties": false,
+        "properties": {
+          "call_id": {
+            "maxLength": 1048576,
+            "minLength": 1,
+            "type": "string"
+          },
+          "output": {
+            "maxLength": 1048576,
+            "minLength": 0,
+            "type": "string"
+          },
+          "type": {
+            "const": "function_call_output",
+            "default": "function_call_output",
+            "description": "The type of the object. Always `function_call_output`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "call_id",
+          "output"
+        ],
+        "type": "object"
       },
       "ReasoningEffortResource": {
         "description": "The amount of reasoning effort used by an agent.",
@@ -6570,49 +6624,105 @@
         ],
         "type": "object"
       },
-      "InputContentParamInputText": {
+      "SessionMessageParamUser": {
         "additionalProperties": false,
-        "description": "Text input to the model.",
+        "description": "A user message with text or structured content.",
         "properties": {
-          "text": {
-            "description": "The text sent to the model.",
-            "maxLength": 1048576,
-            "minLength": 0,
+          "content": {
+            "oneOf": [
+              {
+                "maxLength": 1048576,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "description": "The content of the message.",
+                "items": {
+                  "$ref": "#/components/schemas/InputContentParam"
+                },
+                "maxItems": 16384,
+                "minItems": 0,
+                "title": "UserContentParts",
+                "type": "array"
+              }
+            ]
+          },
+          "role": {
+            "const": "user",
+            "default": "user",
+            "description": "The type of the object. Always `user`.",
             "type": "string"
           },
           "type": {
-            "const": "input_text",
-            "default": "input_text",
-            "description": "The type of the object. Always `input_text`.",
+            "const": "message",
+            "default": "message",
+            "description": "The type of a message item.",
             "type": "string"
           }
         },
         "required": [
-          "type",
-          "text"
+          "role",
+          "content"
         ],
         "type": "object"
       },
-      "InputContentParamInputImage": {
+      "SessionMessageParamDeveloper": {
         "additionalProperties": false,
-        "description": "Image input to the model.",
         "properties": {
-          "image_url": {
-            "description": "The URL of the image sent to the model.",
-            "maxLength": 1048576,
-            "minLength": 0,
+          "content": {
+            "$ref": "#/components/schemas/SessionTextParam"
+          },
+          "role": {
+            "const": "developer",
+            "default": "developer",
+            "description": "The type of the object. Always `developer`.",
             "type": "string"
           },
           "type": {
-            "const": "input_image",
-            "default": "input_image",
-            "description": "The type of the object. Always `input_image`.",
+            "const": "message",
+            "default": "message",
+            "description": "The type of a message item.",
             "type": "string"
           }
         },
         "required": [
-          "type",
-          "image_url"
+          "role",
+          "content"
+        ],
+        "type": "object"
+      },
+      "SessionMessageParamAssistant": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/AssistantTextParam"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessagePhaseParam-2"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "role": {
+            "const": "assistant",
+            "default": "assistant",
+            "description": "The type of the object. Always `assistant`.",
+            "type": "string"
+          },
+          "type": {
+            "const": "message",
+            "default": "message",
+            "description": "The type of a message item.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "content"
         ],
         "type": "object"
       },
@@ -7406,6 +7516,66 @@
           }
         ]
       },
+      "InputContentParam": {
+        "description": "Content included in an input message.",
+        "discriminator": {
+          "mapping": {
+            "input_image": "#/components/schemas/InputContentParamInputImage",
+            "input_text": "#/components/schemas/InputContentParamInputText"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/InputContentParamInputText"
+          },
+          {
+            "$ref": "#/components/schemas/InputContentParamInputImage"
+          }
+        ]
+      },
+      "SessionTextParam": {
+        "oneOf": [
+          {
+            "maxLength": 1048576,
+            "minLength": 1,
+            "type": "string"
+          },
+          {
+            "items": {
+              "$ref": "#/components/schemas/SessionInputTextParam"
+            },
+            "maxItems": 16384,
+            "minItems": 1,
+            "title": "InputTextParts",
+            "type": "array"
+          }
+        ]
+      },
+      "AssistantTextParam": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SessionTextParam"
+          },
+          {
+            "items": {
+              "$ref": "#/components/schemas/SessionOutputTextParam"
+            },
+            "maxItems": 16384,
+            "minItems": 1,
+            "title": "OutputTextParts",
+            "type": "array"
+          }
+        ]
+      },
+      "MessagePhaseParam-2": {
+        "description": "The phase of an assistant message.",
+        "enum": [
+          "commentary",
+          "final_answer"
+        ],
+        "type": "string"
+      },
       "McpTransportResourceHttp": {
         "additionalProperties": false,
         "description": "Connects to an MCP server over HTTP.",
@@ -7873,6 +8043,78 @@
         ],
         "type": "object"
       },
+      "InputContentParamInputText": {
+        "additionalProperties": false,
+        "description": "Text input to the model.",
+        "properties": {
+          "text": {
+            "description": "The text sent to the model.",
+            "maxLength": 1048576,
+            "minLength": 0,
+            "type": "string"
+          },
+          "type": {
+            "const": "input_text",
+            "default": "input_text",
+            "description": "The type of the object. Always `input_text`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "text"
+        ],
+        "type": "object"
+      },
+      "InputContentParamInputImage": {
+        "additionalProperties": false,
+        "description": "Image input to the model.",
+        "properties": {
+          "image_url": {
+            "description": "The URL of the image sent to the model.",
+            "maxLength": 1048576,
+            "minLength": 0,
+            "type": "string"
+          },
+          "type": {
+            "const": "input_image",
+            "default": "input_image",
+            "description": "The type of the object. Always `input_image`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "image_url"
+        ],
+        "type": "object"
+      },
+      "SessionInputTextParam": {
+        "discriminator": {
+          "mapping": {
+            "input_text": "#/components/schemas/SessionInputTextParamInputText"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SessionInputTextParamInputText"
+          }
+        ]
+      },
+      "SessionOutputTextParam": {
+        "discriminator": {
+          "mapping": {
+            "output_text": "#/components/schemas/SessionOutputTextParamOutputText"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/SessionOutputTextParamOutputText"
+          }
+        ]
+      },
       "InputContentResourceInputText": {
         "additionalProperties": false,
         "description": "Text input recorded in a session item.",
@@ -7914,6 +8156,48 @@
         "required": [
           "type",
           "image_url"
+        ],
+        "type": "object"
+      },
+      "SessionInputTextParamInputText": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 1048576,
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": {
+            "const": "input_text",
+            "default": "input_text",
+            "description": "The type of the object. Always `input_text`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "text"
+        ],
+        "type": "object"
+      },
+      "SessionOutputTextParamOutputText": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 1048576,
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": {
+            "const": "output_text",
+            "default": "output_text",
+            "description": "The type of the object. Always `output_text`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "text"
         ],
         "type": "object"
       }

@@ -2320,6 +2320,15 @@ components:
           message: "Announced shutdown date: 2026-12-11. See https://developers.openai.com/api/docs/deprecations for details and recommended replacements."
         gpt-5-nano-2025-08-07:
           message: "Announced shutdown date: 2026-12-11. See https://developers.openai.com/api/docs/deprecations for details and recommended replacements."
+    AssistantTextParam:
+      oneOf:
+        - $ref: "#/components/schemas/SessionTextParam"
+        - items:
+            $ref: "#/components/schemas/SessionOutputTextParam"
+          maxItems: 16384
+          minItems: 1
+          title: OutputTextParts
+          type: array
     AssistantToolsCode:
       properties:
         type:
@@ -25867,10 +25876,27 @@ components:
           minLength: 1
           type: string
         - items:
-            $ref: "#/components/schemas/InputMessageParam"
+            $ref: "#/components/schemas/CreateSessionItemParam"
           maxItems: 16384
           minItems: 0
           type: array
+    CreateSessionItemParam:
+      discriminator:
+        mapping:
+          function_call: "#/components/schemas/SessionFunctionParamFunctionCall"
+          function_call_output: "#/components/schemas/SessionFunctionParamFunctionCallOutput"
+          message: "#/components/schemas/SessionMessageParam"
+        propertyName: type
+      oneOf:
+        - $ref: "#/components/schemas/SessionMessageParam"
+        - $ref: "#/components/schemas/SessionFunctionParamFunctionCall"
+        - $ref: "#/components/schemas/SessionFunctionParamFunctionCallOutput"
+      type: object
+      x-oai-default-discriminator-value: message
+      x-oai-discriminator-values:
+        - message
+        - function_call
+        - function_call_output
     CreateSkillBody:
       description: Uploads a skill either as a directory (multipart `files[]`) or as a single zip file.
       properties:
@@ -44673,6 +44699,15 @@ components:
         - commentary
         - final_answer
       type: string
+    MessagePhaseParam-2:
+      description: The phase of an assistant message.
+      enum:
+        - commentary
+        - final_answer
+      type: string
+      x-enumDescriptions:
+        - Commentary produced while the agent works.
+        - The agent's final answer.
     MessagePhaseResource:
       description: The phase of an assistant message.
       enum:
@@ -67613,6 +67648,54 @@ components:
           event_id: event_123
           session_id: sess_123
           type: error
+    SessionFunctionParamFunctionCall:
+      additionalProperties: false
+      description: A historical call. If a result is supplied, it must follow the call and use its ID.
+      properties:
+        arguments:
+          maxLength: 1048576
+          minLength: 0
+          type: string
+        call_id:
+          maxLength: 1048576
+          minLength: 1
+          type: string
+        name:
+          maxLength: 1048576
+          minLength: 1
+          type: string
+        type:
+          const: function_call
+          default: function_call
+          description: The type of the object. Always `function_call`.
+          type: string
+      required:
+        - type
+        - call_id
+        - name
+        - arguments
+      type: object
+    SessionFunctionParamFunctionCallOutput:
+      additionalProperties: false
+      properties:
+        call_id:
+          maxLength: 1048576
+          minLength: 1
+          type: string
+        output:
+          maxLength: 1048576
+          minLength: 0
+          type: string
+        type:
+          const: function_call_output
+          default: function_call_output
+          description: The type of the object. Always `function_call_output`.
+          type: string
+      required:
+        - type
+        - call_id
+        - output
+      type: object
     SessionInputParam:
       description: Input submitted to an existing session.
       discriminator:
@@ -67750,6 +67833,31 @@ components:
         - call_id
         - success
       type: object
+    SessionInputTextParam:
+      discriminator:
+        mapping:
+          input_text: "#/components/schemas/SessionInputTextParamInputText"
+        propertyName: type
+      oneOf:
+        - $ref: "#/components/schemas/SessionInputTextParamInputText"
+      x-oai-discriminator-values:
+        - input_text
+    SessionInputTextParamInputText:
+      additionalProperties: false
+      properties:
+        text:
+          maxLength: 1048576
+          minLength: 1
+          type: string
+        type:
+          const: input_text
+          default: input_text
+          description: The type of the object. Always `input_text`.
+          type: string
+      required:
+        - type
+        - text
+      type: object
     SessionItemListResource:
       additionalProperties: false
       description: A page of messages, reasoning, and tool calls from a session's item history.
@@ -67826,12 +67934,124 @@ components:
         - last_id
         - has_more
       type: object
+    SessionMessageParam:
+      discriminator:
+        mapping:
+          assistant: "#/components/schemas/SessionMessageParamAssistant"
+          developer: "#/components/schemas/SessionMessageParamDeveloper"
+          user: "#/components/schemas/SessionMessageParamUser"
+        propertyName: role
+      oneOf:
+        - $ref: "#/components/schemas/SessionMessageParamUser"
+        - $ref: "#/components/schemas/SessionMessageParamDeveloper"
+        - $ref: "#/components/schemas/SessionMessageParamAssistant"
+      x-oai-discriminator-values:
+        - user
+        - developer
+        - assistant
+    SessionMessageParamAssistant:
+      additionalProperties: false
+      properties:
+        content:
+          $ref: "#/components/schemas/AssistantTextParam"
+        phase:
+          anyOf:
+            - $ref: "#/components/schemas/MessagePhaseParam-2"
+            - type: "null"
+        role:
+          const: assistant
+          default: assistant
+          description: The type of the object. Always `assistant`.
+          type: string
+        type:
+          const: message
+          default: message
+          description: The type of a message item.
+          type: string
+      required:
+        - role
+        - content
+      type: object
+    SessionMessageParamDeveloper:
+      additionalProperties: false
+      properties:
+        content:
+          $ref: "#/components/schemas/SessionTextParam"
+        role:
+          const: developer
+          default: developer
+          description: The type of the object. Always `developer`.
+          type: string
+        type:
+          const: message
+          default: message
+          description: The type of a message item.
+          type: string
+      required:
+        - role
+        - content
+      type: object
+    SessionMessageParamUser:
+      additionalProperties: false
+      description: A user message with text or structured content.
+      properties:
+        content:
+          oneOf:
+            - maxLength: 1048576
+              minLength: 1
+              type: string
+            - description: The content of the message.
+              items:
+                $ref: "#/components/schemas/InputContentParam"
+              maxItems: 16384
+              minItems: 0
+              title: UserContentParts
+              type: array
+        role:
+          const: user
+          default: user
+          description: The type of the object. Always `user`.
+          type: string
+        type:
+          const: message
+          default: message
+          description: The type of a message item.
+          type: string
+      required:
+        - role
+        - content
+      type: object
     SessionMessageRoleResource:
       description: The author of a session message.
       enum:
         - user
         - assistant
       type: string
+    SessionOutputTextParam:
+      discriminator:
+        mapping:
+          output_text: "#/components/schemas/SessionOutputTextParamOutputText"
+        propertyName: type
+      oneOf:
+        - $ref: "#/components/schemas/SessionOutputTextParamOutputText"
+      x-oai-discriminator-values:
+        - output_text
+    SessionOutputTextParamOutputText:
+      additionalProperties: false
+      properties:
+        text:
+          maxLength: 1048576
+          minLength: 1
+          type: string
+        type:
+          const: output_text
+          default: output_text
+          description: The type of the object. Always `output_text`.
+          type: string
+      required:
+        - type
+        - text
+      type: object
     SessionRequiredActionResource:
       description: An action that must be completed before a session can continue.
       discriminator:
@@ -68083,6 +68303,17 @@ components:
           description: Whether to include obfuscation padding in events on this connection. Defaults to `true`.
           type: boolean
       type: object
+    SessionTextParam:
+      oneOf:
+        - maxLength: 1048576
+          minLength: 1
+          type: string
+        - items:
+            $ref: "#/components/schemas/SessionInputTextParam"
+          maxItems: 16384
+          minItems: 1
+          title: InputTextParts
+          type: array
     SessionTraceListResource:
       additionalProperties: false
       description: A page of Agents API resources, with IDs for retrieving additional pages.
