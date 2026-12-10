@@ -3,12 +3,12 @@
   "operationId": "beta_get_cost_v1_organizations_analytics_cost_get",
   "parameters": [
     {
-      "description": "Start of range, inclusive. RFC 3339 tz-aware. Must be within the last 365 days and no earlier than 2026-01-01T00:00:00Z.",
+      "description": "Start of range, inclusive. RFC 3339 tz-aware. Must be no earlier than 2026-01-01T00:00:00Z and, on the first page, on a UTC day no more than 456 days before the current UTC day.",
       "in": "query",
       "name": "starting_at",
       "required": true,
       "schema": {
-        "description": "Start of range, inclusive. RFC 3339 tz-aware. Must be within the last 365 days and no earlier than 2026-01-01T00:00:00Z.",
+        "description": "Start of range, inclusive. RFC 3339 tz-aware. Must be no earlier than 2026-01-01T00:00:00Z and, on the first page, on a UTC day no more than 456 days before the current UTC day.",
         "examples": [
           "2026-09-01T00:00:00Z"
         ],
@@ -18,7 +18,7 @@
       }
     },
     {
-      "description": "End of range, exclusive. Required when `time_bucket_width` is set. Without `time_bucket_width`, defaults to the earlier of now and `starting_at` + 31 days. The range may span at most 31 days.",
+      "description": "End of range, exclusive. Required when `time_bucket_width` is set. Without `time_bucket_width`, defaults to the earlier of now and `starting_at` + 31 days. The range may span at most 31 days. With `claude_project_id` or a Project tag in `group_by[]`, the limit can be lower and `ending_at` can be required: see the `claude_project_id` row field.",
       "in": "query",
       "name": "ending_at",
       "required": false,
@@ -32,7 +32,7 @@
             "type": "null"
           }
         ],
-        "description": "End of range, exclusive. Required when `time_bucket_width` is set. Without `time_bucket_width`, defaults to the earlier of now and `starting_at` + 31 days. The range may span at most 31 days.",
+        "description": "End of range, exclusive. Required when `time_bucket_width` is set. Without `time_bucket_width`, defaults to the earlier of now and `starting_at` + 31 days. The range may span at most 31 days. With `claude_project_id` or a Project tag in `group_by[]`, the limit can be lower and `ending_at` can be required: see the `claude_project_id` row field.",
         "examples": [
           "2026-10-01T00:00:00Z"
         ],
@@ -534,6 +534,34 @@
       }
     },
     {
+      "description": "Filter to usage in specific claude.ai Projects, by Project ID (for example `claude_proj_...` or `chan_...`), matched exactly. Usage outside a Project never matches. Use `group_by[]=claude_project_id` to break out per-Project values.",
+      "in": "query",
+      "name": "claude_project_ids[]",
+      "required": false,
+      "schema": {
+        "anyOf": [
+          {
+            "items": {
+              "pattern": "^(?:claude_proj|chan)_[A-Za-z0-9_]{1,64}$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Filter to usage in specific claude.ai Projects, by Project ID (for example `claude_proj_...` or `chan_...`), matched exactly. Usage outside a Project never matches. Use `group_by[]=claude_project_id` to break out per-Project values.",
+        "examples": [
+          [
+            "claude_proj_01Nm7PqRsTuVwXyZaBcDeFgH"
+          ]
+        ],
+        "title": "Claude Project Ids[]"
+      }
+    },
+    {
       "description": "Filter a parent organization's report to specific child organizations, by organization UUID or `org_` ID; an ID that is not one of its child organizations matches nothing. The report leaves out child organizations with HIPAA readiness enabled, and naming one returns a 400 error. Requires an API key created at the parent organization level. Use `group_by[]=organization_id` to break out per-organization values.",
       "in": "query",
       "name": "organization_ids[]",
@@ -561,7 +589,7 @@
       }
     },
     {
-      "description": "Time-bucket granularity. When set, rows are returned per time bucket (one per bucket and dimension combination with usage) and each row's `starting_at` and `ending_at` are that bucket's bounds; the time bucket counts toward `limit`. `ending_at` is required when `time_bucket_width` is set, and with `time_bucket_width=\"1m\"` the range may span at most 24 hours. When omitted, each row aggregates the requested range with `starting_at` and `ending_at` each rounded down to the hour.",
+      "description": "Time-bucket granularity. When set, rows are returned per time bucket (one per bucket and dimension combination with usage) and each row's `starting_at` and `ending_at` are that bucket's bounds; the time bucket counts toward `limit`. `ending_at` is required when `time_bucket_width` is set, and with `time_bucket_width=\"1m\"` the range may span at most 24 hours, or 6 hours when `group_by[]` has `claude_project_id` or a Project tag. When omitted, each row aggregates the requested range with `starting_at` and `ending_at` each rounded down to the hour.",
       "in": "query",
       "name": "time_bucket_width",
       "required": false,
@@ -574,7 +602,7 @@
             "type": "null"
           }
         ],
-        "description": "Time-bucket granularity. When set, rows are returned per time bucket (one per bucket and dimension combination with usage) and each row's `starting_at` and `ending_at` are that bucket's bounds; the time bucket counts toward `limit`. `ending_at` is required when `time_bucket_width` is set, and with `time_bucket_width=\"1m\"` the range may span at most 24 hours. When omitted, each row aggregates the requested range with `starting_at` and `ending_at` each rounded down to the hour.",
+        "description": "Time-bucket granularity. When set, rows are returned per time bucket (one per bucket and dimension combination with usage) and each row's `starting_at` and `ending_at` are that bucket's bounds; the time bucket counts toward `limit`. `ending_at` is required when `time_bucket_width` is set, and with `time_bucket_width=\"1m\"` the range may span at most 24 hours, or 6 hours when `group_by[]` has `claude_project_id` or a Project tag. When omitted, each row aggregates the requested range with `starting_at` and `ending_at` each rounded down to the hour.",
         "title": "Time Bucket Width"
       }
     },
@@ -645,7 +673,7 @@
       }
     },
     {
-      "description": "Dimensions to break cost out by (at most 5, not counting `cost_type` and `token_type`): one row per combination of their values with cost in the range (and per time bucket, when `time_bucket_width` is set), every combination returned across pages rather than a capped top set. `cost_type` and `token_type` do not count toward `limit`: `cost_type` returns one row per cost component (tokens, web search, code execution, and `session_usage`, Claude Managed Agents session time); `token_type` returns one row per token type, each with `cost_type: \"tokens\"`; combining both returns the per-token-type rows plus the web-search, code-execution and session-usage rows. When omitted, a single row aggregates the whole range.",
+      "description": "Dimensions to break cost out by (at most 5, not counting `cost_type` and `token_type`): one row per combination of their values with cost in the range (and per time bucket, when `time_bucket_width` is set), every combination returned across pages rather than a capped top set. `cost_type` and `token_type` do not count toward `limit`: `cost_type` returns one row per cost component (tokens, web search, code execution, and `session_usage`, Claude Managed Agents session time); `token_type` returns one row per token type, each with `cost_type: \"tokens\"`; combining both returns the per-token-type rows plus the web-search, code-execution and session-usage rows. When omitted, a single row aggregates the whole range. Also takes up to 5 claude.ai Project tags, as `tags.claude_project[<key>]`, such as `tags.claude_project[cost_code]`; these don't count toward the 5 dimensions. With `time_bucket_width` \"1h\" or \"1m\" it takes only 1 tag. Grouping by a tag has the date-range limits given on the `claude_project_id` row field, and cannot be combined with `group_by[]=rbac_group_id` or the `rbac_group_ids[]` filter. For a parent organization's API key, or where the organization can't use Project tags, a request that groups by one gets a 400.",
       "in": "query",
       "name": "group_by[]",
       "required": false,
@@ -653,7 +681,14 @@
         "anyOf": [
           {
             "items": {
-              "$ref": "#/components/schemas/BetaAnalyticsCostGroupBy"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/BetaAnalyticsCostGroupBy"
+                },
+                {
+                  "type": "string"
+                }
+              ]
             },
             "maxItems": 100,
             "type": "array"
@@ -662,7 +697,7 @@
             "type": "null"
           }
         ],
-        "description": "Dimensions to break cost out by (at most 5, not counting `cost_type` and `token_type`): one row per combination of their values with cost in the range (and per time bucket, when `time_bucket_width` is set), every combination returned across pages rather than a capped top set. `cost_type` and `token_type` do not count toward `limit`: `cost_type` returns one row per cost component (tokens, web search, code execution, and `session_usage`, Claude Managed Agents session time); `token_type` returns one row per token type, each with `cost_type: \"tokens\"`; combining both returns the per-token-type rows plus the web-search, code-execution and session-usage rows. When omitted, a single row aggregates the whole range.",
+        "description": "Dimensions to break cost out by (at most 5, not counting `cost_type` and `token_type`): one row per combination of their values with cost in the range (and per time bucket, when `time_bucket_width` is set), every combination returned across pages rather than a capped top set. `cost_type` and `token_type` do not count toward `limit`: `cost_type` returns one row per cost component (tokens, web search, code execution, and `session_usage`, Claude Managed Agents session time); `token_type` returns one row per token type, each with `cost_type: \"tokens\"`; combining both returns the per-token-type rows plus the web-search, code-execution and session-usage rows. When omitted, a single row aggregates the whole range. Also takes up to 5 claude.ai Project tags, as `tags.claude_project[<key>]`, such as `tags.claude_project[cost_code]`; these don't count toward the 5 dimensions. With `time_bucket_width` \"1h\" or \"1m\" it takes only 1 tag. Grouping by a tag has the date-range limits given on the `claude_project_id` row field, and cannot be combined with `group_by[]=rbac_group_id` or the `rbac_group_ids[]` filter. For a parent organization's API key, or where the organization can't use Project tags, a request that groups by one gets a 400.",
         "title": "Group By[]"
       }
     },
@@ -676,6 +711,28 @@
         "title": "Anthropic-Version",
         "type": "string"
       }
+    },
+    {
+      "description": "Filters by the tags of the claude.ai Project the usage ran in, such as `tags[claude_project][cost_code][]=CC4410`. Values for one key combine with OR, and different keys combine with AND. An empty value matches usage with no value for that key. A request may hold at most 20 values across all keys. A filter's keys and values are part of the URL, so they can appear in request logs. For a parent organization's API key, or where the organization can't use Project tags, a request with this filter gets a 400.",
+      "explode": true,
+      "in": "query",
+      "name": "tags",
+      "required": false,
+      "schema": {
+        "properties": {
+          "claude_project": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "style": "deepObject"
     },
     {
       "description": "This endpoint is in beta: requests must send `analytics-usage-cost-2026-08-24` in this header.",
@@ -868,6 +925,7 @@
           "actor_type",
           "agent_id",
           "api_key_id",
+          "claude_project_id",
           "claude_tag_category",
           "claude_tag_user_id",
           "context_window",
@@ -955,6 +1013,7 @@
               "admin-ip-allowlist-2026-10-22",
               "ce-claude-code-managed-settings-2026-10-06",
               "ce-connectors-2026-09-16",
+              "ce-project-tags-2026-10-09",
               "efs-2026-10-01",
               "google-managed-data-controls-2026-09-01",
               "platform-efs-attestation-2026-11-05",
@@ -1245,6 +1304,21 @@
             ],
             "title": "Api Key Id"
           },
+          "claude_project_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "claude.ai Project the usage ran in, as its Project ID (for example `claude_proj_...` or `chan_...`), never the Project name. Claude Enterprise organizations only: where the organization can't use this dimension, a request that groups or filters by it gets a 400. Null unless `claude_project_id` is in `group_by[]`; also null for usage outside a Project, for products that do not record a Project, for most usage from before Project IDs were captured, and for some usage that had no Project assigned when it ran. Grouping by it cannot be combined with `group_by[]=rbac_group_id` or the `rbac_group_ids[]` filter. Grouped only by it, by Project tags, or by both (on `/cost`, `cost_type` and `token_type` don't count as other dimensions), the date range may span at most 3 days with `time_bucket_width` \"1h\" and at most 6 hours with \"1m\"; a parent organization's API key can group by it only with daily buckets or none, and can't group by a Project tag. Grouping by it or a Project tag with any other dimension needs daily buckets or none, an `ending_at`, and a date range of at most 3 days; a parent organization's API key can't group that way.",
+            "examples": [
+              "claude_proj_01Nm7PqRsTuVwXyZaBcDeFgH"
+            ],
+            "title": "Claude Project Id"
+          },
           "claude_tag_category": {
             "anyOf": [
               {
@@ -1480,6 +1554,31 @@
               "standard"
             ]
           },
+          "tags": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The row's value for each tag in `group_by[]`, under its namespace, as in `{\"claude_project\": {\"cost_code\": \"CC4410\"}}`. A value is null for usage with no value for that key. Project tag keys match ignoring case, so a row's key can differ in case from the key you sent. Null unless a tag is in `group_by[]`.",
+            "title": "Tags"
+          },
           "token_type": {
             "anyOf": [
               {
@@ -1527,6 +1626,7 @@
           "actor_type",
           "agent_id",
           "api_key_id",
+          "claude_project_id",
           "claude_tag_category",
           "claude_tag_user_id",
           "context_window",
@@ -1542,6 +1642,7 @@
           "session_id",
           "slack_channel_id",
           "speed",
+          "tags",
           "token_type",
           "user_profile_id",
           "workspace_id"

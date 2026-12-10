@@ -577,3 +577,144 @@
       after: 'null'
   date: '2026-12-10'
   diff_url: https://github.com/gr2m/ai-provider-monitor/pull/1346
+- change: changed
+  target: request
+  breaking: false
+  deprecated: false
+  doc_only: true
+  note: Updated starting_at description to allow up to 456 days on first page and clarify earliest date.
+  paths:
+    - path: parameters[name=starting_at]/description
+      before: Start of range, inclusive. RFC 3339 tz-aware. Must be within the last 365 days and no earlier than 2026-01-01T00:00:00Z.
+      after: Start of range, inclusive. RFC 3339 tz-aware. Must be no earlier than 2026-01-01T00:00:00Z and, on the first page, on a UTC day no more than 456 days before the current UTC day.
+    - path: parameters[name=starting_at]/schema/description
+      before: Start of range, inclusive. RFC 3339 tz-aware. Must be within the last 365 days and no earlier than 2026-01-01T00:00:00Z.
+      after: Start of range, inclusive. RFC 3339 tz-aware. Must be no earlier than 2026-01-01T00:00:00Z and, on the first page, on a UTC day no more than 456 days before the current UTC day.
+  date: '2026-12-10'
+- change: changed
+  target: request
+  breaking: false
+  deprecated: false
+  doc_only: true
+  note: Updated ending_at description to note tighter limits/requirement when grouping/filtering by Project.
+  paths:
+    - path: parameters[name=ending_at]/description
+      before: End of range, exclusive. Required when `time_bucket_width` is set. Without `time_bucket_width`, defaults to the earlier of now and `starting_at` + 31 days. The range may span at most 31 days.
+      after: 'End of range, exclusive. Required when `time_bucket_width` is set. Without `time_bucket_width`, defaults to the earlier of now and `starting_at` + 31 days. The range may span at most 31 days. With `claude_project_id` or a Project tag in `group_by[]`, the limit can be lower and `ending_at` can be required: see the `claude_project_id` row field.'
+    - path: parameters[name=ending_at]/schema/description
+      before: End of range, exclusive. Required when `time_bucket_width` is set. Without `time_bucket_width`, defaults to the earlier of now and `starting_at` + 31 days. The range may span at most 31 days.
+      after: 'End of range, exclusive. Required when `time_bucket_width` is set. Without `time_bucket_width`, defaults to the earlier of now and `starting_at` + 31 days. The range may span at most 31 days. With `claude_project_id` or a Project tag in `group_by[]`, the limit can be lower and `ending_at` can be required: see the `claude_project_id` row field.'
+  date: '2026-12-10'
+- change: added
+  target: request
+  breaking: false
+  deprecated: false
+  doc_only: false
+  note: Added claude_project_ids[] query filter to select usage in specific claude.ai Projects.
+  paths:
+    - path: parameters[name=claude_project_ids[]]
+      before: 'null'
+      after: '{ name: "claude_project_ids[]", in: "query", schema: { anyOf: [ { type: "array", items: { type: "string", pattern: "^(?:claude_proj|chan)_[A-Za-z0-9_]{1,64}$" }, maxItems: 100 }, { type: "null" } ] } }'
+  date: '2026-12-10'
+- change: added
+  target: request
+  breaking: false
+  deprecated: false
+  doc_only: false
+  note: Added tags deepObject query filter for claude.ai Project tags (e.g., tags[claude_project][cost_code][]=...).
+  paths:
+    - path: parameters[name=tags]
+      before: 'null'
+      after: '{ name: "tags", in: "query", style: "deepObject", explode: true, schema: { type: "object", properties: { claude_project: { type: "object", additionalProperties: { type: "array", items: { type: "string" } } } } } }'
+  date: '2026-12-10'
+- change: changed
+  target: request
+  breaking: false
+  deprecated: false
+  doc_only: false
+  note: group_by[] items schema now accepts either known enum dimensions or Project tag keys (e.g., tags.claude_project[<key>]).
+  paths:
+    - path: parameters[name=group_by[]]/schema/anyOf[0]/items
+      before: '{ "$ref": "#/components/schemas/BetaAnalyticsCostGroupBy" }'
+      after: '{ "anyOf": [ { "$ref": "#/components/schemas/BetaAnalyticsCostGroupBy" }, { "type": "string" } ] }'
+  date: '2026-12-10'
+- change: changed
+  target: request
+  breaking: false
+  deprecated: false
+  doc_only: true
+  note: group_by[] description updated to document support and limits for Project tags and incompatibility with RBAC group filters.
+  paths:
+    - path: parameters[name=group_by[]]/description
+      before: 'Dimensions to break cost out by (at most 5, not counting `cost_type` and `token_type`): one row per combination of their values with cost in the range (and per time bucket, when `time_bucket_width` is set), every combination returned across pages rather than a capped top set. `cost_type` and `token_type` do not count toward `limit`: `cost_type` returns one row per cost component (tokens, web search, code execution, and `session_usage`, Claude Managed Agents session time); `token_type` returns one row per token type, each with `cost_type: "tokens"`; combining both returns the per-token-type rows plus the web-search, code-execution and session-usage rows. When omitted, a single row aggregates the whole range.'
+      after: 'Dimensions to break cost out by (at most 5, not counting `cost_type` and `token_type`): one row per combination of their values with cost in the range (and per time bucket, when `time_bucket_width` is set), every combination returned across pages rather than a capped top set. `cost_type` and `token_type` do not count toward `limit`: `cost_type` returns one row per cost component (tokens, web search, code execution, and `session_usage`, Claude Managed Agents session time); `token_type` returns one row per token type, each with `cost_type: "tokens"`; combining both returns the per-token-type rows plus the web-search, code-execution and session-usage rows. When omitted, a single row aggregates the whole range. Also takes up to 5 claude.ai Project tags, as `tags.claude_project[<key>]`, such as `tags.claude_project[cost_code]`; these don''t count toward the 5 dimensions. With `time_bucket_width` "1h" or "1m" it takes only 1 tag. Grouping by a tag has the date-range limits given on the `claude_project_id` row field, and cannot be combined with `group_by[]=rbac_group_id` or the `rbac_group_ids[]` filter. For a parent organization''s API key, or where the organization can''t use Project tags, a request that groups by one gets a 400.'
+  date: '2026-12-10'
+- change: added
+  target: request
+  breaking: false
+  deprecated: false
+  doc_only: false
+  note: 'Added new group_by dimension value: claude_project_id.'
+  paths:
+    - path: components/schemas/BetaAnalyticsCostGroupBy/enum
+      before: '["actor","actor_type","agent_id","api_key_id","claude_tag_category","claude_tag_user_id","context_window","cost_type","deployment_id","environment_id","inference_geo","model","organization_id","product","rbac_group_id","service_tier","session_id","slack_channel_id","speed","token_type","user_profile_id","workspace_id"]'
+      after: '["actor","actor_type","agent_id","api_key_id","claude_project_id","claude_tag_category","claude_tag_user_id","context_window","cost_type","deployment_id","environment_id","inference_geo","model","organization_id","product","rbac_group_id","service_tier","session_id","slack_channel_id","speed","token_type","user_profile_id","workspace_id"]'
+  date: '2026-12-10'
+- change: changed
+  target: request
+  breaking: false
+  deprecated: false
+  doc_only: true
+  note: Updated time_bucket_width description with shorter 1m range (6h) when grouping by Project or Project tag.
+  paths:
+    - path: parameters[name=time_bucket_width]/description
+      before: Time-bucket granularity. When set, rows are returned per time bucket (one per bucket and dimension combination with usage) and each row's `starting_at` and `ending_at` are that bucket's bounds; the time bucket counts toward `limit`. `ending_at` is required when `time_bucket_width` is set, and with `time_bucket_width="1m"` the range may span at most 24 hours. When omitted, each row aggregates the requested range with `starting_at` and `ending_at` each rounded down to the hour.
+      after: Time-bucket granularity. When set, rows are returned per time bucket (one per bucket and dimension combination with usage) and each row's `starting_at` and `ending_at` are that bucket's bounds; the time bucket counts toward `limit`. `ending_at` is required when `time_bucket_width` is set, and with `time_bucket_width="1m"` the range may span at most 24 hours, or 6 hours when `group_by[]` has `claude_project_id` or a Project tag. When omitted, each row aggregates the requested range with `starting_at` and `ending_at` each rounded down to the hour.
+    - path: parameters[name=time_bucket_width]/schema/description
+      before: Time-bucket granularity. When set, rows are returned per time bucket (one per bucket and dimension combination with usage) and each row's `starting_at` and `ending_at` are that bucket's bounds; the time bucket counts toward `limit`. `ending_at` is required when `time_bucket_width` is set, and with `time_bucket_width="1m"` the range may span at most 24 hours. When omitted, each row aggregates the requested range with `starting_at` and `ending_at` each rounded down to the hour.
+      after: Time-bucket granularity. When set, rows are returned per time bucket (one per bucket and dimension combination with usage) and each row's `starting_at` and `ending_at` are that bucket's bounds; the time bucket counts toward `limit`. `ending_at` is required when `time_bucket_width` is set, and with `time_bucket_width="1m"` the range may span at most 24 hours, or 6 hours when `group_by[]` has `claude_project_id` or a Project tag. When omitted, each row aggregates the requested range with `starting_at` and `ending_at` each rounded down to the hour.
+  date: '2026-12-10'
+- change: added
+  target: response
+  breaking: false
+  deprecated: false
+  doc_only: false
+  note: Added claude_project_id field to the group object in each row (nullable when not applicable).
+  paths:
+    - path: components/schemas/BetaAnalyticsFlatCostGroup/properties/claude_project_id
+      before: 'null'
+      after: '{ "anyOf": [ { "type": "string" }, { "type": "null" } ], "description": "claude.ai Project the usage ran in...", "title": "Claude Project Id" }'
+  date: '2026-12-10'
+- change: added
+  target: response
+  breaking: false
+  deprecated: false
+  doc_only: false
+  note: Added tags field to the group object to return values for any Project tags included in group_by[].
+  paths:
+    - path: components/schemas/BetaAnalyticsFlatCostGroup/properties/tags
+      before: 'null'
+      after: '{ "anyOf": [ { "type": "object", "additionalProperties": { "type": "object", "additionalProperties": { "anyOf": [ { "type": "string" }, { "type": "null" } ] } } }, { "type": "null" } ], "description": "The row''s value for each tag in `group_by[]`...", "title": "Tags" }'
+  date: '2026-12-10'
+- change: changed
+  target: response
+  breaking: true
+  deprecated: false
+  doc_only: false
+  note: Made claude_project_id and tags required fields in the group object, which may affect strict clients.
+  paths:
+    - path: components/schemas/BetaAnalyticsFlatCostGroup/required
+      before: '["actor","actor_type","agent_id","api_key_id","claude_tag_category","claude_tag_user_id","context_window","cost_type","deployment_id","environment_id","inference_geo","model","organization_id","product","rbac_group_id","service_tier","session_id","slack_channel_id","speed","token_type","user_profile_id","workspace_id"]'
+      after: '["actor","actor_type","agent_id","api_key_id","claude_project_id","claude_tag_category","claude_tag_user_id","context_window","cost_type","deployment_id","environment_id","inference_geo","model","organization_id","product","rbac_group_id","service_tier","session_id","slack_channel_id","speed","tags","token_type","user_profile_id","workspace_id"]'
+  date: '2026-12-10'
+- change: added
+  target: request
+  breaking: false
+  deprecated: false
+  doc_only: false
+  note: Added beta flag value ce-project-tags-2026-10-09 to Anthropic-Beta header options.
+  paths:
+    - path: components/schemas/AnthropicBeta/anyOf[1]/enum
+      before: Did not include "ce-project-tags-2026-10-09"
+      after: Includes "ce-project-tags-2026-10-09"
+  date: '2026-12-10'
