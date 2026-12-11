@@ -17491,12 +17491,75 @@ components:
         - failed
         - incomplete
       type: string
+    BetaWebSearchImageResult:
+      properties:
+        caption:
+          anyOf:
+            - description: An optional caption describing the image result.
+              type: string
+            - type: "null"
+        image_height:
+          description: Indexed original image height in pixels, when available. May differ from the current asset.
+          type: integer
+        image_url:
+          description: The canonical image URL for the result.
+          format: uri
+          type: string
+        image_width:
+          description: Indexed original image width in pixels, when available. May differ from the current asset.
+          type: integer
+        source_website_url:
+          description: The source website that published the image.
+          format: uri
+          type: string
+        thumbnail_height:
+          description: Indexed thumbnail height in pixels, when available. May differ from the current asset.
+          type: integer
+        thumbnail_url:
+          anyOf:
+            - description: An optional thumbnail URL for the image result.
+              format: uri
+              type: string
+            - type: "null"
+        thumbnail_width:
+          description: Indexed thumbnail width in pixels, when available. May differ from the current asset.
+          type: integer
+        type:
+          const: image_result
+          default: image_result
+          description: The result type. Always `image_result`.
+          type: string
+      required:
+        - type
+        - image_url
+        - thumbnail_url
+        - source_website_url
+        - caption
+      type: object
+    BetaWebSearchImageSettingsParam:
+      description: Image settings applied to web search.
+      properties:
+        caption:
+          anyOf:
+            - description: Whether to include captions for image results.
+              type: boolean
+            - type: "null"
+        max_results:
+          anyOf:
+            - description: The maximum number of image results to return.
+              minimum: 1
+              type: integer
+            - type: "null"
+      required: []
+      type: object
     BetaWebSearchPreviewTool:
       description: This tool searches the web for relevant results to use in a response. Learn more about the [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
       properties:
         search_content_types:
+          description: Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
           items:
             $ref: "#/components/schemas/BetaSearchContentType"
+          readOnly: true
           type: array
         search_context_size:
           $ref: "#/components/schemas/BetaSearchContextSize"
@@ -17517,6 +17580,29 @@ components:
         - type
       title: Web search preview
       type: object
+    BetaWebSearchResult:
+      discriminator:
+        propertyName: type
+      oneOf:
+        - properties:
+            snippet:
+              description: The snippet of the webpage result.
+              type: string
+            title:
+              description: The title of the webpage result.
+              type: string
+            type:
+              const: text_result
+              default: text_result
+              type: string
+            url:
+              description: The URL of the webpage result.
+              format: uri
+              type: string
+          required:
+            - type
+          type: object
+        - $ref: "#/components/schemas/BetaWebSearchImageResult"
     BetaWebSearchTool:
       description: |
         Search the Internet for sources related to the prompt. Learn more about the
@@ -17547,6 +17633,10 @@ components:
                     - type: "null"
               type: object
             - type: "null"
+        image_settings:
+          $ref: "#/components/schemas/BetaWebSearchImageSettingsParam"
+        search_content_types:
+          $ref: "#/components/schemas/Betasearch_content_types"
         search_context_size:
           default: medium
           description: High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
@@ -17597,6 +17687,8 @@ components:
           description: |
             The unique ID of the web search tool call.
           type: string
+        results:
+          $ref: "#/components/schemas/Betaresults"
         status:
           $ref: "#/components/schemas/BetaWebSearchCallStatus"
           description: |
@@ -17649,6 +17741,18 @@ components:
       required:
         - message
       type: object
+    Betaresults:
+      anyOf:
+        - items:
+            $ref: "#/components/schemas/BetaWebSearchResult"
+          type: array
+        - type: "null"
+    Betasearch_content_types:
+      description: The content types to include in web search results.
+      items:
+        $ref: "#/components/schemas/BetaSearchContentType"
+      minItems: 1
+      type: array
     Betastorage_routing:
       anyOf:
         - $ref: "#/components/schemas/BetaStorageRoutingParam"
@@ -21595,6 +21699,11 @@ components:
         environment:
           $ref: "#/components/schemas/EnvironmentParam"
           description: An inline execution environment or a reference to an environment template.
+        expires_after:
+          anyOf:
+            - $ref: "#/components/schemas/SessionExpirationParam"
+            - type: "null"
+          description: Inactivity timeout. Send null to disable expiration. If session expiration is unavailable, omit this field. Even null is rejected.
         input:
           anyOf:
             - $ref: "#/components/schemas/CreateSessionInputParam"
@@ -65638,6 +65747,7 @@ components:
           agent.session.environment.ready: "#/components/schemas/SessionEventAgentSessionEnvironmentReady"
           agent.session.environment.reset: "#/components/schemas/SessionEventAgentSessionEnvironmentReset"
           agent.session.environment.suspended: "#/components/schemas/SessionEventAgentSessionEnvironmentSuspended"
+          agent.session.expired: "#/components/schemas/SessionEventAgentSessionExpired"
           agent.session.failed: "#/components/schemas/SessionEventAgentSessionFailed"
           agent.session.idle: "#/components/schemas/SessionEventAgentSessionIdle"
           agent.session.in_progress: "#/components/schemas/SessionEventAgentSessionInProgress"
@@ -65676,6 +65786,7 @@ components:
         - $ref: "#/components/schemas/SessionEventAgentSessionTurnFailed"
         - $ref: "#/components/schemas/SessionEventAgentSessionTurnCancelled"
         - $ref: "#/components/schemas/SessionEventAgentSessionTurnItemAdded"
+        - $ref: "#/components/schemas/SessionEventAgentSessionExpired"
         - $ref: "#/components/schemas/SessionEventAgentSessionIdle"
         - $ref: "#/components/schemas/SessionEventAgentSessionBudgetReached"
         - $ref: "#/components/schemas/SessionEventAgentSessionInProgress"
@@ -65711,6 +65822,7 @@ components:
         - agent.session.turn.failed
         - agent.session.turn.cancelled
         - agent.session.turn.item.added
+        - agent.session.expired
         - agent.session.idle
         - agent.session.budget_reached
         - agent.session.in_progress
@@ -66134,6 +66246,31 @@ components:
         - session_id
         - turn_id
         - environment
+      type: object
+    SessionEventAgentSessionExpired:
+      additionalProperties: false
+      description: Emitted before the stream closes when the session expires.
+      properties:
+        event_id:
+          description: The unique ID of the event.
+          minLength: 0
+          type: string
+        obfuscation:
+          description: Random alphanumeric padding. Present when stream obfuscation is enabled.
+          minLength: 0
+          type: string
+        session:
+          $ref: "#/components/schemas/SessionResource"
+          description: The final session snapshot.
+        type:
+          const: agent.session.expired
+          default: agent.session.expired
+          description: The type of the object. Always `agent.session.expired`.
+          type: string
+      required:
+        - type
+        - event_id
+        - session
       type: object
     SessionEventAgentSessionFailed:
       additionalProperties: false
@@ -67093,6 +67230,42 @@ components:
           event_id: event_123
           session_id: sess_123
           type: error
+    SessionExpirationParam:
+      additionalProperties: false
+      properties:
+        anchor:
+          const: last_active_at
+          default: last_active_at
+          description: Session timestamp from which to measure inactivity.
+          type: string
+        minutes:
+          description: Minutes of inactivity before the session expires.
+          format: int64
+          maximum: 43200
+          minimum: 1
+          type: integer
+      required:
+        - anchor
+        - minutes
+      type: object
+    SessionExpirationResource:
+      additionalProperties: false
+      properties:
+        anchor:
+          const: last_active_at
+          default: last_active_at
+          description: Session timestamp from which to measure inactivity.
+          type: string
+        minutes:
+          description: Minutes of inactivity before the session expires.
+          format: int64
+          maximum: 43200
+          minimum: 1
+          type: integer
+      required:
+        - anchor
+        - minutes
+      type: object
     SessionFunctionParamFunctionCall:
       additionalProperties: false
       description: A historical call. If a result is supplied, it must follow the call and use its ID.
@@ -67637,6 +67810,11 @@ components:
           type:
             - string
             - "null"
+        expires_after:
+          anyOf:
+            - $ref: "#/components/schemas/SessionExpirationResource"
+            - type: "null"
+          description: Inactivity timeout, or null if the session does not expire.
         id:
           description: The ID of the session.
           minLength: 0
@@ -70491,6 +70669,11 @@ components:
         agent:
           $ref: "#/components/schemas/UpdateSessionAgentParam"
           description: Agent settings to update on this session. Omitted fields stay unchanged.
+        expires_after:
+          anyOf:
+            - $ref: "#/components/schemas/SessionExpirationParam"
+            - type: "null"
+          description: Inactivity timeout. Send null to disable expiration. If session expiration is unavailable, omit this field. Even null is rejected.
         metadata:
           additionalProperties:
             maxLength: 512
@@ -74055,6 +74238,67 @@ components:
         - medium
         - high
       type: string
+    WebSearchImageResult:
+      properties:
+        caption:
+          anyOf:
+            - description: An optional caption describing the image result.
+              type: string
+            - type: "null"
+        image_height:
+          description: Indexed original image height in pixels, when available. May differ from the current asset.
+          type: integer
+        image_url:
+          description: The canonical image URL for the result.
+          format: uri
+          type: string
+        image_width:
+          description: Indexed original image width in pixels, when available. May differ from the current asset.
+          type: integer
+        source_website_url:
+          description: The source website that published the image.
+          format: uri
+          type: string
+        thumbnail_height:
+          description: Indexed thumbnail height in pixels, when available. May differ from the current asset.
+          type: integer
+        thumbnail_url:
+          anyOf:
+            - description: An optional thumbnail URL for the image result.
+              format: uri
+              type: string
+            - type: "null"
+        thumbnail_width:
+          description: Indexed thumbnail width in pixels, when available. May differ from the current asset.
+          type: integer
+        type:
+          const: image_result
+          default: image_result
+          description: The result type. Always `image_result`.
+          type: string
+      required:
+        - type
+        - image_url
+        - thumbnail_url
+        - source_website_url
+        - caption
+      type: object
+    WebSearchImageSettingsParam:
+      description: Image settings applied to web search.
+      properties:
+        caption:
+          anyOf:
+            - description: Whether to include captions for image results.
+              type: boolean
+            - type: "null"
+        max_results:
+          anyOf:
+            - description: The maximum number of image results to return.
+              minimum: 1
+              type: integer
+            - type: "null"
+      required: []
+      type: object
     WebSearchLocation:
       description: Approximate location parameters for the search.
       properties:
@@ -74163,8 +74407,10 @@ components:
       description: This tool searches the web for relevant results to use in a response. Learn more about the [web search tool](https://developers.openai.com/api/docs/guides/tools-web-search).
       properties:
         search_content_types:
+          description: Response only. Omit this field when using `web_search_preview` or `web_search_preview_2025_03_11`. To choose which content types to search, use `web_search`.
           items:
             $ref: "#/components/schemas/SearchContentType"
+          readOnly: true
           type: array
         search_context_size:
           $ref: "#/components/schemas/SearchContextSize"
@@ -74185,6 +74431,29 @@ components:
         - type
       title: Web search preview
       type: object
+    WebSearchResult:
+      discriminator:
+        propertyName: type
+      oneOf:
+        - properties:
+            snippet:
+              description: The snippet of the webpage result.
+              type: string
+            title:
+              description: The title of the webpage result.
+              type: string
+            type:
+              const: text_result
+              default: text_result
+              type: string
+            url:
+              description: The URL of the webpage result.
+              format: uri
+              type: string
+          required:
+            - type
+          type: object
+        - $ref: "#/components/schemas/WebSearchImageResult"
     WebSearchTool:
       description: |
         Search the Internet for sources related to the prompt. Learn more about the
@@ -74215,6 +74484,10 @@ components:
                     - type: "null"
               type: object
             - type: "null"
+        image_settings:
+          $ref: "#/components/schemas/WebSearchImageSettingsParam"
+        search_content_types:
+          $ref: "#/components/schemas/search_content_types"
         search_context_size:
           default: medium
           description: High level guidance for the amount of context window space to use for the search. One of `low`, `medium`, or `high`. `medium` is the default.
@@ -74260,6 +74533,8 @@ components:
           description: |
             The unique ID of the web search tool call.
           type: string
+        results:
+          $ref: "#/components/schemas/results"
         status:
           $ref: "#/components/schemas/WebSearchCallStatus"
           description: |
@@ -76252,12 +76527,24 @@ components:
     properties-store:
       description: Whether to store the forked session. Omission inherits the stored session's setting.
       type: boolean
+    results:
+      anyOf:
+        - items:
+            $ref: "#/components/schemas/WebSearchResult"
+          type: array
+        - type: "null"
     safety_identifier:
       anyOf:
         - description: A stable identifier for your end user, used for safety monitoring and abuse detection.
           maxLength: 128
           type: string
         - type: "null"
+    search_content_types:
+      description: The content types to include in web search results.
+      items:
+        $ref: "#/components/schemas/SearchContentType"
+      minItems: 1
+      type: array
     session:
       description: The newly created Live session. Use its ID for session controls and sideband connections.
       properties:
