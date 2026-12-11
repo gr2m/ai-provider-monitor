@@ -135,6 +135,17 @@
             "$ref": "#/components/schemas/EnvironmentParam",
             "description": "An inline execution environment or a reference to an environment template."
           },
+          "expires_after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionExpirationParam"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Inactivity timeout. Send null to disable expiration. If session expiration is unavailable, omit this field. Even null is rejected."
+          },
           "input": {
             "anyOf": [
               {
@@ -248,6 +259,17 @@
               "string",
               "null"
             ]
+          },
+          "expires_after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionExpirationResource"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Inactivity timeout, or null if the session does not expire."
           },
           "id": {
             "description": "The ID of the session.",
@@ -364,6 +386,7 @@
             "agent.session.environment.ready": "#/components/schemas/SessionEventAgentSessionEnvironmentReady",
             "agent.session.environment.reset": "#/components/schemas/SessionEventAgentSessionEnvironmentReset",
             "agent.session.environment.suspended": "#/components/schemas/SessionEventAgentSessionEnvironmentSuspended",
+            "agent.session.expired": "#/components/schemas/SessionEventAgentSessionExpired",
             "agent.session.failed": "#/components/schemas/SessionEventAgentSessionFailed",
             "agent.session.idle": "#/components/schemas/SessionEventAgentSessionIdle",
             "agent.session.in_progress": "#/components/schemas/SessionEventAgentSessionInProgress",
@@ -429,6 +452,9 @@
           },
           {
             "$ref": "#/components/schemas/SessionEventAgentSessionTurnItemAdded"
+          },
+          {
+            "$ref": "#/components/schemas/SessionEventAgentSessionExpired"
           },
           {
             "$ref": "#/components/schemas/SessionEventAgentSessionIdle"
@@ -635,6 +661,29 @@
           }
         ]
       },
+      "SessionExpirationParam": {
+        "additionalProperties": false,
+        "properties": {
+          "anchor": {
+            "const": "last_active_at",
+            "default": "last_active_at",
+            "description": "Session timestamp from which to measure inactivity.",
+            "type": "string"
+          },
+          "minutes": {
+            "description": "Minutes of inactivity before the session expires.",
+            "format": "int64",
+            "maximum": 43200,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "anchor",
+          "minutes"
+        ],
+        "type": "object"
+      },
       "CreateSessionInputParam": {
         "description": "Initial input submitted when creating a session.",
         "oneOf": [
@@ -815,6 +864,29 @@
             "$ref": "#/components/schemas/EnvironmentResourceSelfHosted"
           }
         ]
+      },
+      "SessionExpirationResource": {
+        "additionalProperties": false,
+        "properties": {
+          "anchor": {
+            "const": "last_active_at",
+            "default": "last_active_at",
+            "description": "Session timestamp from which to measure inactivity.",
+            "type": "string"
+          },
+          "minutes": {
+            "description": "Minutes of inactivity before the session expires.",
+            "format": "int64",
+            "maximum": 43200,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "anchor",
+          "minutes"
+        ],
+        "type": "object"
       },
       "PromptCacheOptionsResource": {
         "additionalProperties": false,
@@ -1578,6 +1650,38 @@
           "turn_id",
           "output_index",
           "item"
+        ],
+        "type": "object"
+      },
+      "SessionEventAgentSessionExpired": {
+        "additionalProperties": false,
+        "description": "Emitted before the stream closes when the session expires.",
+        "properties": {
+          "event_id": {
+            "description": "The unique ID of the event.",
+            "minLength": 0,
+            "type": "string"
+          },
+          "obfuscation": {
+            "description": "Random alphanumeric padding. Present when stream obfuscation is enabled.",
+            "minLength": 0,
+            "type": "string"
+          },
+          "session": {
+            "$ref": "#/components/schemas/SessionResource",
+            "description": "The final session snapshot."
+          },
+          "type": {
+            "const": "agent.session.expired",
+            "default": "agent.session.expired",
+            "description": "The type of the object. Always `agent.session.expired`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "event_id",
+          "session"
         ],
         "type": "object"
       },
